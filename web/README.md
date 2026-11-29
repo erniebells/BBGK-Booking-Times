@@ -56,7 +56,7 @@ Seed demo player: `member@demo.golf` / last 4 of SA ID `8001015009087` → **908
 - **Shotgun**: Date, Sponsor, one shared start time. Auto slots: Tee 1×3 (start/+10/+20), Tees 2–9×2 (start/+10). Rows ordered **tee then time** (19 rows). Grid: TIME \| TEE \| Player 1–4.
 - Chosen **Date** is stored as a club calendar day (noon UTC anchor) so it displays as the same day after save.
 
-**Clone / Delete / Closed / Cancelled:** Admin list and day detail. Clone opens the create form prefilled (Date / Sponsor / Type of play editable) as a new **draft** (no bookings copied).
+**Clone / Export / Delete / Closed / Cancelled:** Admin list and day detail. Clone opens the create form prefilled (Date / Sponsor / Type of play editable) as a new **draft** (no bookings copied). **Export** downloads `teesheet-YYYY-MM-DD.csv` (UTF-8 CSV for Google Sheets) with date, type, tee, time, player places, and booking owner contact when present.
 
 Players book **empty cells** with **any player name**. After booking, **Finished** calls `sendBookingConfirmation` and emails + WhatsApps the **full day sheet** to the player’s profile contacts.
 

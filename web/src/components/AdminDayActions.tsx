@@ -26,6 +26,13 @@ export function AdminDayActions({
       <Link href={`/admin/days/new?cloneFrom=${dayId}`} className={btn}>
         {compact ? "Clone" : "Clone tee sheet"}
       </Link>
+      <a
+        href={`/api/admin/days/${dayId}/export`}
+        className={btn}
+        download
+      >
+        Export
+      </a>
       <form action={deletePlayingDayAction}>
         <input type="hidden" name="dayId" value={dayId} />
         <button
