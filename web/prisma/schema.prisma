@@ -60,7 +60,7 @@ model User {
 
 model ClubSettings {
   id                    Int    @id @default(1)
-  clubName              String @default("Demo Golf Club")
+  clubName              String @default("Boggomsbaai Golf Club")
   timezone              String @default("Africa/Johannesburg")
   bookingWindowDays     Int    @default(7)
   cancellationLeadHours Int    @default(24)

@@ -45,12 +45,14 @@ async function main() {
     where: { id: 1 },
     create: {
       id: 1,
-      clubName: "Demo Golf Club",
+      clubName: "Boggomsbaai Golf Club",
       timezone: "Africa/Johannesburg",
       bookingWindowDays: 7,
       cancellationLeadHours: 24,
     },
-    update: {},
+    update: {
+      clubName: "Boggomsbaai Golf Club",
+    },
   });
 
   const adminHash = await hash(adminPassword, 12);

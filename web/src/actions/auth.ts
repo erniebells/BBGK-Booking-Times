@@ -80,7 +80,7 @@ export async function loginAction(
     return {
       ok: false,
       error:
-        "Invalid email or password. Admin: email admin@demo.golf + ADMIN_PASSWORD from web/.env (then restart). Player first visit: club password only. After My Details: email + last 4 of SA ID.",
+        "Invalid email or password. First visit: club password only (leave email blank). After My Details: your email + last 4 of your SA ID.",
     };
   }
 

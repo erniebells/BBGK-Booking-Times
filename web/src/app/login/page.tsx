@@ -31,17 +31,12 @@ export default async function LoginPage({
         <p className="font-semibold text-emerald-950">How to sign in</p>
         <ol className="mt-2 list-decimal space-y-2 pl-5">
           <li>
-            <strong>Admin:</strong> Email{" "}
-            <code className="text-xs">admin@demo.golf</code> and password from{" "}
-            <code className="text-xs">ADMIN_PASSWORD</code> in <code className="text-xs">web/.env</code>{" "}
-            (default seed: <code className="text-xs">admin123!</code>). Lands on Admin.
+            <strong>First time:</strong> leave Email blank; enter the club
+            password only (view-only until you complete My Details).
           </li>
           <li>
-            <strong>Player (first time):</strong> leave Email blank; enter{" "}
-            <code className="text-xs">INITIAL_MEMBER_PASSWORD</code> only (view-only → My Details).
-          </li>
-          <li>
-            <strong>Player (after My Details):</strong> your email + last 4 digits of your SA ID.
+            <strong>After My Details:</strong> your email + last 4 digits of
+            your SA ID.
           </li>
         </ol>
       </div>
@@ -61,7 +56,7 @@ export default async function LoginPage({
             name="email"
             type="email"
             autoComplete="email"
-            placeholder="admin@demo.golf (admin) or your email (player)"
+            placeholder="Leave blank first visit, or your email"
           />
         </label>
         <label>
@@ -71,7 +66,7 @@ export default async function LoginPage({
             type="password"
             required
             autoComplete="current-password"
-            placeholder="ADMIN_PASSWORD / club password / last 4 of ID"
+            placeholder="Club password or last 4 of SA ID"
           />
         </label>
         <label className="flex items-center gap-2 font-medium">
@@ -83,9 +78,8 @@ export default async function LoginPage({
         </button>
       </ActionForm>
       <p className="text-xs text-emerald-950/50">
-        Ensure <code>ADMIN_PASSWORD</code> and <code>INITIAL_MEMBER_PASSWORD</code> are set in{" "}
-        <code>web/.env</code>, then restart the app /{" "}
-        <code>docker compose up -d</code>.{" "}
+        First visit uses the club password from the club office. After My
+        Details, sign in with your email and the last 4 digits of your SA ID.{" "}
         <Link href="/" className="underline">
           Home
         </Link>
