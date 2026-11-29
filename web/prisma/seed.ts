@@ -16,6 +16,7 @@ import {
 } from "../src/lib/slots";
 import { hashSaId, saIdLastFour } from "../src/lib/sa-id";
 import { normalizeEnvSecret } from "../src/lib/passwords";
+import { CLUB_DISPLAY_NAME } from "../src/lib/club";
 
 const prisma = new PrismaClient();
 
@@ -45,13 +46,13 @@ async function main() {
     where: { id: 1 },
     create: {
       id: 1,
-      clubName: "Boggomsbaai Golf Club",
+      clubName: CLUB_DISPLAY_NAME,
       timezone: "Africa/Johannesburg",
       bookingWindowDays: 7,
       cancellationLeadHours: 24,
     },
     update: {
-      clubName: "Boggomsbaai Golf Club",
+      clubName: CLUB_DISPLAY_NAME,
     },
   });
 

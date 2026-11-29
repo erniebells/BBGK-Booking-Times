@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getClubSettings } from "@/lib/club";
+import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
 import { safeAuth } from "@/lib/safe-auth";
 
 export default async function HomePage() {
   const session = await safeAuth();
   const settings = await getClubSettings();
+  const clubName = resolveClubDisplayName(settings.clubName);
 
   return (
     <div className="grid gap-10">
@@ -18,7 +19,7 @@ export default async function HomePage() {
           }}
         />
         <div className="relative max-w-xl">
-          <p className="font-display text-4xl sm:text-5xl">{settings.clubName}</p>
+          <p className="font-display text-4xl sm:text-5xl">{clubName}</p>
           <h1 className="mt-3 text-xl font-medium text-emerald-50/95 sm:text-2xl">
             Book your fourball online
           </h1>

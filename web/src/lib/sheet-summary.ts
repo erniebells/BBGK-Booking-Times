@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { getClubSettings } from "./club";
+import { CLUB_DISPLAY_NAME, getClubSettings } from "./club";
 import {
   formatClubDate,
   formatClubTimeHhMm,
@@ -31,7 +31,7 @@ export async function buildDaySheetSummary(dayId: string): Promise<{
   const formatOfPlay =
     day.formatLabel ||
     (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
-  const club = settings.clubName || "Boggomsbaai Golf Club";
+  const club = settings.clubName || CLUB_DISPLAY_NAME;
 
   const lines: string[] = [];
   lines.push(club);

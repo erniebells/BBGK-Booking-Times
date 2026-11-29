@@ -6,14 +6,18 @@ Postgres + Docker is the supported path. Do **not** use SQLite — `prisma migra
 
 ```bash
 cd web
-cp .env.example .env
+git pull
+cp .env.example .env   # first time only
 # Set stable AUTH_SECRET, INITIAL_MEMBER_PASSWORD, ADMIN_PASSWORD
 # (never hardcode AUTH_SECRET in docker-compose.yml).
 
 docker compose up -d --build
 docker compose exec app npm run db:seed
+# Seed upserts clubName to Boggomsbaai Golf Club (fixes legacy Demo Golf Club in DB).
 curl -I http://localhost:3000
 ```
+
+After a branding pull: **`git pull` → `docker compose up -d --build` → `docker compose exec app npm run db:seed`**. Migrate deploy on container start also renames Demo → Boggomsbaai; `getClubSettings()` upgrades a leftover Demo name on the next request.
 
 ### Passwords / exact login fields
 
