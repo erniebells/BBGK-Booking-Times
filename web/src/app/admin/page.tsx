@@ -4,10 +4,14 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatClubDate } from "@/lib/slots";
 import { AdminDayActions } from "@/components/AdminDayActions";
+import { autoClosePastPlayingDays } from "@/lib/playing-days";
 
 export default async function AdminHomePage() {
   const session = await auth();
   if (!session?.user || session.user.role !== "ADMIN") redirect("/login");
+
+  // Keep statuses fresh when admin opens the list (past → CLOSED).
+  await autoClosePastPlayingDays();
 
   const [days, recentAudit] = await Promise.all([
     prisma.playingDay.findMany({ orderBy: { date: "desc" }, take: 20 }),

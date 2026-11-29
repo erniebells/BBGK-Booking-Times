@@ -74,6 +74,6 @@ Meta is tried first when both Meta and Twilio are configured. SA numbers like `0
 
 Admin can clear any name. Reset a player under Admin → Accounts.
 
-Tee sheets: **`/days`**.
+Tee sheets: **`/days`** (members see **today + future** published sheets only; past dates auto-mark **CLOSED** on list/load). Admins still see all statuses/dates under **`/admin`**.
 
 See the repository [README](../README.md) for product context.

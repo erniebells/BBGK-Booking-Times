@@ -7,6 +7,7 @@ import { setPlayingDayStatus } from "@/actions/admin";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
 import { AdminDayActions } from "@/components/AdminDayActions";
+import { autoClosePlayingDayIfPast } from "@/lib/playing-days";
 
 export default async function AdminDayPage({
   params,
@@ -16,6 +17,8 @@ export default async function AdminDayPage({
   const session = await auth();
   if (!session?.user || session.user.role !== "ADMIN") redirect("/login");
   const { id } = await params;
+
+  await autoClosePlayingDayIfPast(id);
 
   const day = await prisma.playingDay.findUnique({
     where: { id },

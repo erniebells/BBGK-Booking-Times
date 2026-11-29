@@ -4,17 +4,26 @@ import { canBookSession } from "@/lib/auth";
 import { safeAuth } from "@/lib/safe-auth";
 import { prisma } from "@/lib/prisma";
 import { formatClubDate } from "@/lib/slots";
+import { getClubSettings } from "@/lib/club";
+import {
+  autoClosePastPlayingDays,
+  clubTodayDate,
+} from "@/lib/playing-days";
 
 export default async function DaysPage() {
   const session = await safeAuth();
   if (!session?.user) redirect("/login");
 
-  if (!session.user.profileComplete || session.user.provisional) {
-    // View-only still allowed to browse dates; banner below.
-  }
+  const settings = await getClubSettings();
+  await autoClosePastPlayingDays();
 
+  const today = clubTodayDate(new Date(), settings.timezone);
+  // Members: published sheets for today and future only (past auto-closed above).
   const days = await prisma.playingDay.findMany({
-    where: { status: "PUBLISHED" },
+    where: {
+      status: "PUBLISHED",
+      date: { gte: today },
+    },
     orderBy: { date: "asc" },
     include: {
       slots: {
@@ -40,7 +49,9 @@ export default async function DaysPage() {
         </p>
       )}
       {days.length === 0 ? (
-        <p className="text-emerald-950/70">No published playing days yet.</p>
+        <p className="text-emerald-950/70">
+          No upcoming published tee sheets.
+        </p>
       ) : (
         <ul className="grid gap-3">
           {days.map((day) => {

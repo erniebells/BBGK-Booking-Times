@@ -6,6 +6,11 @@ import { prisma } from "@/lib/prisma";
 import { canBook } from "@/lib/booking";
 import { formatClubDate } from "@/lib/slots";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
+import {
+  autoClosePlayingDayIfPast,
+  isPlayingDayPast,
+} from "@/lib/playing-days";
+import { getClubSettings } from "@/lib/club";
 
 export default async function DayDetailPage({
   params,
@@ -15,6 +20,9 @@ export default async function DayDetailPage({
   const session = await safeAuth();
   if (!session?.user) redirect("/login");
   const { id } = await params;
+
+  // Auto-close if the club calendar date has passed (DRAFT/PUBLISHED → CLOSED).
+  await autoClosePlayingDayIfPast(id);
 
   const day = await prisma.playingDay.findUnique({
     where: { id },
@@ -30,7 +38,13 @@ export default async function DayDetailPage({
       },
     },
   });
-  if (!day || day.status !== "PUBLISHED") notFound();
+  if (!day) notFound();
+
+  const settings = await getClubSettings();
+  const past = isPlayingDayPast(day.date, new Date(), settings.timezone);
+
+  // Member (and /days) path: only published today/future. Past/closed stay on Admin.
+  if (day.status !== "PUBLISHED" || past) notFound();
 
   const eligibility = canBook({
     id: session.user.id,
@@ -40,11 +54,9 @@ export default async function DayDetailPage({
     profileComplete: session.user.profileComplete,
     provisional: session.user.provisional,
   });
-  const allowBook =
-    canBookSession(session.user) &&
-    eligibility.ok &&
-    day.date.getTime() >= Date.now() - 86400000;
   const isAdmin = session.user.role === "ADMIN";
+  const allowBook =
+    canBookSession(session.user) && eligibility.ok;
   const showTee = day.format === "SHOTGUN";
   const formatOfPlay =
     day.formatLabel ||
