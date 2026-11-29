@@ -94,6 +94,10 @@ export function TeeSheetGrid({
         </p>
       )}
 
+      {(canBook || isAdmin) && (
+        <SendSheetBar dayId={dayId} />
+      )}
+
       <div className="teesheet-wrap">
         <table className="teesheet-table">
           <thead>
@@ -149,6 +153,23 @@ export function TeeSheetGrid({
         </table>
       </div>
     </div>
+  );
+}
+
+/** Sheet-level resend — survives cell remount after booking revalidate. */
+function SendSheetBar({ dayId }: { dayId: string }) {
+  const [state, action, pending] = useActionState(finishBookingNotify, null);
+  return (
+    <form
+      action={action}
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2 text-sm"
+    >
+      <input type="hidden" name="dayId" value={dayId} />
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
+        {pending ? "Sending…" : "Finished — email / WhatsApp me this sheet"}
+      </button>
+      <FormMessage result={state} />
+    </form>
   );
 }
 

@@ -8,6 +8,7 @@ import { auth, signIn, signOut } from "@/lib/auth";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { writeAudit } from "@/lib/audit";
 import { hashSaId, isValidSaId, saIdLastFour } from "@/lib/sa-id";
+import { parseInternationalMobile } from "@/lib/phone";
 import { AccountStatus, Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -134,9 +135,9 @@ export async function logoutAction() {
 
 const profileSchema = z.object({
   name: z.string().min(2).max(80),
-  email: z.string().email(),
-  whatsapp: z.string().min(9).max(30),
-  idNumber: z.string().regex(/^\d{13}$/, "SA ID must be 13 digits"),
+  email: z.string().email("Enter a valid email address (e.g. name@example.com)."),
+  whatsapp: z.string().min(8).max(20),
+  idNumber: z.string().min(13).max(13),
 });
 
 /**
@@ -157,20 +158,42 @@ export async function completeProfileAction(
     idNumber: formData.get("idNumber"),
   });
   if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message;
     return {
       ok: false,
-      error: "Enter playing name, email, WhatsApp, and a 13-digit SA ID.",
+      error:
+        first ||
+        "Enter playing name, a valid email, international mobile (+27…), and a 13-digit SA ID.",
     };
   }
 
   const email = parsed.data.email.toLowerCase().trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return {
+      ok: false,
+      error: "Enter a valid email address (name@domain), in the correct order.",
+    };
+  }
+
+  const mobile = parseInternationalMobile(parsed.data.whatsapp);
+  if (!mobile.ok) {
+    return { ok: false, error: mobile.error };
+  }
+
   const idNumber = parsed.data.idNumber.trim();
+  if (!/^\d{13}$/.test(idNumber)) {
+    return { ok: false, error: "SA ID must be exactly 13 digits." };
+  }
   if (!isValidSaId(idNumber)) {
-    return { ok: false, error: "SA ID must be 13 digits." };
+    return {
+      ok: false,
+      error: "SA ID checksum is invalid. Check the 13 digits and try again.",
+    };
   }
   const lastFour = saIdLastFour(idNumber);
   const idNumberHash = hashSaId(idNumber);
   const passwordHash = await hash(lastFour, 12);
+  const whatsappE164 = mobile.e164;
 
   const rl = await consumeRateLimit(`profile:${email}`, 10, 15 * 60 * 1000);
   if (!rl.ok) {
@@ -197,8 +220,8 @@ export async function completeProfileAction(
         where: { id: existing.id },
         data: {
           name: parsed.data.name.trim(),
-          whatsapp: parsed.data.whatsapp.trim(),
-          phone: parsed.data.whatsapp.trim(),
+          whatsapp: whatsappE164,
+          phone: whatsappE164,
           passwordHash,
           idNumberHash,
           idLastFour: lastFour,
@@ -214,8 +237,8 @@ export async function completeProfileAction(
         data: {
           email,
           name: parsed.data.name.trim(),
-          whatsapp: parsed.data.whatsapp.trim(),
-          phone: parsed.data.whatsapp.trim(),
+          whatsapp: whatsappE164,
+          phone: whatsappE164,
           passwordHash,
           idNumberHash,
           idLastFour: lastFour,
@@ -233,8 +256,8 @@ export async function completeProfileAction(
       data: {
         email,
         name: parsed.data.name.trim(),
-        whatsapp: parsed.data.whatsapp.trim(),
-        phone: parsed.data.whatsapp.trim(),
+        whatsapp: whatsappE164,
+        phone: whatsappE164,
         passwordHash,
         idNumberHash,
         idLastFour: lastFour,

@@ -20,9 +20,10 @@ export default async function MyDetailsPage() {
     <div className="mx-auto max-w-lg card-stack">
       <h1 className="font-display text-3xl text-emerald-950">My Details</h1>
       <p className="text-sm text-emerald-950/70">
-        Enter your playing name, email, WhatsApp, and 13-digit SA ID. Your ID is
-        stored as a hash only — the UI shows the last four digits. After saving,
-        your password becomes those last four digits.
+        Enter your playing name, email, WhatsApp (international +27…), and
+        13-digit SA ID. Your ID is stored as a hash only — the UI shows the last
+        four digits. After saving, your password becomes those last four digits.
+        Booking confirmations go to this email and WhatsApp.
       </p>
       {existing?.profileComplete && (
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
@@ -49,13 +50,18 @@ export default async function MyDetailsPage() {
           />
         </label>
         <label>
-          WhatsApp
+          WhatsApp (international)
           <input
             name="whatsapp"
             required
-            placeholder="e.g. 0821234567"
+            inputMode="tel"
+            placeholder="+27821234567"
             defaultValue={existing?.whatsapp || existing?.phone || ""}
           />
+          <span className="mt-1 block text-xs font-normal text-emerald-950/55">
+            Must start with + and country code (e.g. +27821234567). Local 082…
+            numbers are not accepted.
+          </span>
         </label>
         <label>
           SA ID number (13 digits)
@@ -67,6 +73,9 @@ export default async function MyDetailsPage() {
             autoComplete="off"
             placeholder="•••••••••••••"
           />
+          <span className="mt-1 block text-xs font-normal text-emerald-950/55">
+            Exactly 13 digits; checksum is validated.
+          </span>
         </label>
         <button type="submit" className="btn">
           Save and unlock booking

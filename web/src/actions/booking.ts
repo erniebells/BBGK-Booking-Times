@@ -10,9 +10,62 @@ import {
 } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
 import { buildDaySheetSummary } from "@/lib/sheet-summary";
-import { sendBookingConfirmation } from "@/lib/notify";
+import {
+  formatNotifyDetails,
+  sendBookingConfirmation,
+} from "@/lib/notify";
 import { writeAudit } from "@/lib/audit";
 import type { ActionResult } from "./auth";
+
+async function notifyPlayerSheet(
+  userId: string,
+  dayId: string,
+  auditAction: string,
+) {
+  const summary = await buildDaySheetSummary(dayId);
+  if (!summary) {
+    return { ok: false as const, error: "Tee sheet not found." };
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, whatsapp: true, phone: true, name: true },
+  });
+  if (!user) {
+    return { ok: false as const, error: "Player profile not found." };
+  }
+
+  const whatsapp = user.whatsapp || user.phone;
+  const results = await sendBookingConfirmation({
+    email: user.email,
+    whatsapp,
+    subject: summary.subject,
+    text: summary.text,
+  });
+
+  await writeAudit({
+    actorId: userId,
+    action: auditAction,
+    entityType: "PlayingDay",
+    entityId: dayId,
+    metadata: {
+      email: user.email,
+      whatsapp: whatsapp ?? null,
+      channels: results.map((r) => ({
+        channel: r.channel,
+        mode: r.mode,
+      })),
+    },
+  });
+
+  const detail = formatNotifyDetails(results);
+  const failed = results.filter((r) => r.mode === "error");
+  const delivered = results.filter((r) => r.mode === "sent" || r.mode === "console");
+  if (delivered.length === 0 && failed.length > 0) {
+    return { ok: false as const, error: `Could not send sheet. ${detail}` };
+  }
+  return { ok: true as const, detail, results };
+}
 
 /** Book a single empty player cell (Player 1–4). Any name allowed. */
 export async function bookPlayerCell(
@@ -36,6 +89,12 @@ export async function bookPlayerCell(
   if (!playerName) return { ok: false, error: "Enter a player name." };
 
   try {
+    const slot = await prisma.teeSlot.findUnique({
+      where: { id: slotId },
+      select: { dayId: true },
+    });
+    if (!slot) return { ok: false, error: "Tee time not found." };
+
     const booking = await bookEmptyPlace({
       ownerId: session.user.id,
       slotId,
@@ -44,11 +103,26 @@ export async function bookPlayerCell(
       actorId: session.user.id,
       asAdmin: session.user.role === "ADMIN",
     });
+
+    // Always attempt email + WhatsApp on book (My Details contacts).
+    // Finished remains a resend — revalidate used to unmount Finished before click.
+    const notify = await notifyPlayerSheet(
+      session.user.id,
+      slot.dayId,
+      "booking.confirm_notify",
+    );
+
     revalidatePath("/days", "layout");
     revalidatePath("/bookings");
+    revalidatePath("/admin", "layout");
+
+    const notifyMsg = notify.ok
+      ? ` Sheet sent: ${notify.detail}`
+      : ` Sheet notify: ${notify.error}`;
+
     return {
       ok: true,
-      message: "Place booked. Press Finished when you are done to receive the sheet.",
+      message: `Place booked.${notifyMsg} You can use Finished to resend.`,
       reference: booking.reference,
     };
   } catch (e) {
@@ -60,8 +134,8 @@ export async function bookPlayerCell(
 }
 
 /**
- * After booking: send full day tee sheet summary to the player's email + WhatsApp
- * via sendBookingConfirmation (SMTP + Meta/Twilio WhatsApp; console when unset).
+ * Resend full day tee sheet to the player's email + WhatsApp (My Details).
+ * Also runs automatically on each successful bookPlayerCell.
  */
 export async function finishBookingNotify(
   _prev: ActionResult | null,
@@ -73,43 +147,17 @@ export async function finishBookingNotify(
   const dayId = String(formData.get("dayId") ?? "").trim();
   if (!dayId) return { ok: false, error: "Missing tee sheet." };
 
-  const summary = await buildDaySheetSummary(dayId);
-  if (!summary) return { ok: false, error: "Tee sheet not found." };
-
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { email: true, whatsapp: true, phone: true, name: true },
-  });
-  if (!user) return { ok: false, error: "Player profile not found." };
-
-  const results = await sendBookingConfirmation({
-    email: user.email,
-    whatsapp: user.whatsapp || user.phone,
-    subject: summary.subject,
-    text: summary.text,
-  });
-
-  await writeAudit({
-    actorId: session.user.id,
-    action: "booking.sheet_notify",
-    entityType: "PlayingDay",
-    entityId: dayId,
-    metadata: {
-      channels: results.map((r) => ({
-        channel: r.channel,
-        mode: r.mode,
-      })),
-    },
-  });
-
-  const failed = results.filter((r) => r.mode === "error");
-  const detail = results.map((r) => r.detail).join(" ");
-  if (failed.length === results.length) {
-    return { ok: false, error: `Could not send sheet. ${detail}` };
+  const notify = await notifyPlayerSheet(
+    session.user.id,
+    dayId,
+    "booking.sheet_notify",
+  );
+  if (!notify.ok) {
+    return { ok: false, error: notify.error };
   }
   return {
     ok: true,
-    message: `Finished — sheet sent. ${detail}`,
+    message: `Finished — sheet sent. ${notify.detail}`,
   };
 }
 

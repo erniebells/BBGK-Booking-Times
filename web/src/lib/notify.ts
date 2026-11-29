@@ -4,6 +4,7 @@
  */
 
 import nodemailer from "nodemailer";
+import { e164Digits } from "./phone";
 
 export type NotifyResult = {
   channel: "email" | "whatsapp";
@@ -15,12 +16,25 @@ function env(name: string): string {
   return (process.env[name] ?? "").trim();
 }
 
+export function isSmtpConfigured(): boolean {
+  return Boolean(env("SMTP_HOST"));
+}
+
+export function isWhatsAppConfigured(): boolean {
+  const hasMeta =
+    Boolean(env("WHATSAPP_TOKEN")) &&
+    Boolean(env("WHATSAPP_PHONE_ID") || env("WHATSAPP_PHONE_NUMBER_ID"));
+  const hasTwilio =
+    Boolean(env("TWILIO_SID")) &&
+    Boolean(env("TWILIO_TOKEN")) &&
+    Boolean(env("TWILIO_WHATSAPP_FROM"));
+  return hasMeta || hasTwilio;
+}
+
 /** Normalize SA / international numbers to E.164 digits (no +). */
 export function normalizeWhatsAppDigits(raw: string): string {
-  let digits = raw.replace(/[^\d+]/g, "");
-  if (digits.startsWith("+")) digits = digits.slice(1);
-  digits = digits.replace(/\D/g, "");
-  // South Africa local: 0XXXXXXXXX → 27XXXXXXXXX
+  let digits = e164Digits(raw);
+  // Legacy profiles stored as local 0XXXXXXXXX → 27XXXXXXXXX
   if (digits.length === 10 && digits.startsWith("0")) {
     digits = `27${digits.slice(1)}`;
   }
@@ -44,7 +58,7 @@ export async function sendSmtpEmail(params: {
   const host = env("SMTP_HOST");
   if (!host) {
     console.info(
-      `[notify:email] To: ${to}\nSubject: ${params.subject}\n\n${params.text}`,
+      `[notify:email] SMTP_HOST unset — console only. To: ${to}\nSubject: ${params.subject}\n\n${params.text}`,
     );
     return {
       channel: "email",
@@ -58,19 +72,27 @@ export async function sendSmtpEmail(params: {
   const pass = env("SMTP_PASS");
   const from = env("FROM_EMAIL") || user || "noreply@localhost";
 
+  console.info(
+    `[notify:email] Sending via SMTP host=${host} port=${port} from=${from} user_set=${Boolean(user)} to=${to}`,
+  );
+
   try {
     const transporter = nodemailer.createTransport({
       host,
       port,
       secure: port === 465,
+      requireTLS: port === 587,
       auth: user ? { user, pass } : undefined,
     });
-    await transporter.sendMail({
+    const info = await transporter.sendMail({
       from,
       to,
       subject: params.subject,
       text: params.text,
     });
+    console.info(
+      `[notify:email] Sent to ${to} messageId=${info.messageId ?? "(none)"}`,
+    );
     return {
       channel: "email",
       mode: "sent",
@@ -105,6 +127,9 @@ async function sendMetaWhatsApp(
   }
 
   const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
+  console.info(
+    `[notify:whatsapp:meta] POST phone_id=${phoneId} to=${toDigits} chars=${text.length}`,
+  );
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -115,22 +140,24 @@ async function sendMetaWhatsApp(
       messaging_product: "whatsapp",
       to: toDigits,
       type: "text",
-      text: { body: text.slice(0, 4096) },
+      text: { preview_url: false, body: text.slice(0, 4096) },
     }),
   });
   const body = await res.text();
   if (!res.ok) {
     console.error(`[notify:whatsapp:meta] ${res.status} ${body}`);
+    const short = body.length > 180 ? `${body.slice(0, 180)}…` : body;
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Meta WhatsApp failed (${res.status}) for ${toDigits}.`,
+      detail: `Meta WhatsApp failed (${res.status}) for +${toDigits}: ${short}`,
     };
   }
+  console.info(`[notify:whatsapp:meta] OK to=+${toDigits} ${body.slice(0, 120)}`);
   return {
     channel: "whatsapp",
     mode: "sent",
-    detail: `WhatsApp sent via Meta to ${toDigits}.`,
+    detail: `WhatsApp sent via Meta to +${toDigits}.`,
   };
 }
 
@@ -159,6 +186,7 @@ async function sendTwilioWhatsApp(
     To: to,
     Body: text.slice(0, 1600),
   });
+  console.info(`[notify:whatsapp:twilio] to=${to} from=${from}`);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -170,16 +198,17 @@ async function sendTwilioWhatsApp(
   const body = await res.text();
   if (!res.ok) {
     console.error(`[notify:whatsapp:twilio] ${res.status} ${body}`);
+    const short = body.length > 180 ? `${body.slice(0, 180)}…` : body;
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Twilio WhatsApp failed (${res.status}) for ${toDigits}.`,
+      detail: `Twilio WhatsApp failed (${res.status}) for +${toDigits}: ${short}`,
     };
   }
   return {
     channel: "whatsapp",
     mode: "sent",
-    detail: `WhatsApp sent via Twilio to ${toDigits}.`,
+    detail: `WhatsApp sent via Twilio to +${toDigits}.`,
   };
 }
 
@@ -192,16 +221,28 @@ export async function sendWhatsAppNotify(params: {
     return {
       channel: "whatsapp",
       mode: "skipped",
-      detail: "No WhatsApp number on the player profile.",
+      detail: "No WhatsApp number on the player profile (My Details).",
     };
   }
 
   const digits = normalizeWhatsAppDigits(raw);
   if (digits.length < 10) {
+    console.error(`[notify:whatsapp] Invalid number raw=${JSON.stringify(raw)}`);
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Invalid WhatsApp number "${raw}".`,
+      detail: `Invalid WhatsApp number "${raw}". Use +27… in My Details.`,
+    };
+  }
+
+  if (!isWhatsAppConfigured()) {
+    console.info(
+      `[notify:whatsapp] Provider unset — console only. To: +${digits}\n\n${params.text}`,
+    );
+    return {
+      channel: "whatsapp",
+      mode: "console",
+      detail: `WhatsApp logged to console (provider unset) for +${digits}.`,
     };
   }
 
@@ -213,16 +254,6 @@ export async function sendWhatsAppNotify(params: {
     Boolean(env("TWILIO_TOKEN")) &&
     Boolean(env("TWILIO_WHATSAPP_FROM"));
 
-  if (!hasMeta && !hasTwilio) {
-    console.info(`[notify:whatsapp] To: ${digits}\n\n${params.text}`);
-    return {
-      channel: "whatsapp",
-      mode: "console",
-      detail: `WhatsApp logged to console (provider unset) for ${digits}.`,
-    };
-  }
-
-  // Prefer Meta Cloud when configured; fall back to Twilio.
   if (hasMeta) {
     const meta = await sendMetaWhatsApp(digits, params.text);
     if (meta.mode === "sent" || !hasTwilio) return meta;
@@ -258,7 +289,7 @@ export async function notifyEmailAndWhatsApp(params: {
 
 /**
  * Booking confirmation / Finished sheet notify entry point.
- * Sends the full tee sheet summary to the player's email + WhatsApp.
+ * Sends the full tee sheet summary to the player's email + WhatsApp from My Details.
  */
 export async function sendBookingConfirmation(params: {
   email?: string | null;
@@ -266,5 +297,13 @@ export async function sendBookingConfirmation(params: {
   subject: string;
   text: string;
 }): Promise<NotifyResult[]> {
+  console.info(
+    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()}`,
+  );
   return notifyEmailAndWhatsApp(params);
+}
+
+/** Format notify results for UI messages. */
+export function formatNotifyDetails(results: NotifyResult[]): string {
+  return results.map((r) => r.detail).join(" ");
 }

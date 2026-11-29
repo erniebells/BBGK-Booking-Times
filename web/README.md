@@ -58,7 +58,7 @@ Seed demo player: `member@demo.golf` / last 4 of SA ID `8001015009087` → **908
 
 **Clone / Export / Delete / Closed / Cancelled:** Admin list and day detail. Clone opens the create form prefilled (Date / Sponsor / Type of play editable) as a new **draft** (no bookings copied). **Export** downloads `teesheet-YYYY-MM-DD.csv` (UTF-8 CSV for Google Sheets) with date, type, tee, time, player places, and booking owner contact when present.
 
-Players book **empty cells** with **any player name**. After booking, **Finished** calls `sendBookingConfirmation` and emails + WhatsApps the **full day sheet** to the player’s profile contacts.
+Players book **empty cells** with **any player name**. Each successful book calls `sendBookingConfirmation` (email + WhatsApp to **My Details** contacts). **Finished** on the sheet resends the full day sheet (needed because the page refreshes after book). Mobile on My Details must be **international** (`+27…`); SA ID uses a checksum.
 
 ### Email + WhatsApp (Finished / booking confirmation)
 
