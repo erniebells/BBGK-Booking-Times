@@ -9,6 +9,10 @@ import {
 import { FormMessage } from "@/components/ActionForm";
 import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
 import { bookingShareMessage } from "@/lib/public-url";
+import {
+  findDuplicatePlayerNameKeys,
+  normalizePlayerNameKey,
+} from "@/lib/player-name";
 import { formatClubTime } from "@/lib/slots";
 
 const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
@@ -86,6 +90,8 @@ export function TeeSheetGrid({
   const playerCount = slots.reduce((sum, s) => sum + s.places.length, 0);
   const capacity = slots.reduce((sum, s) => sum + s.capacity, 0);
   const notesText = notes?.trim() || "";
+  const allPlaces = slots.flatMap((s) => s.places);
+  const duplicateNames = findDuplicatePlayerNameKeys(allPlaces);
 
   return (
     <div className="card-stack">
@@ -126,6 +132,14 @@ export function TeeSheetGrid({
         </p>
       )}
 
+      {duplicateNames.size > 0 ? (
+        <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+          Double booking: the same player name appears more than once on this
+          sheet (highlighted in red). New bookings with a duplicate name or the
+          same account are blocked.
+        </p>
+      ) : null}
+
       {(canBook || isAdmin) && (
         <SendSheetBar dayId={dayId} />
       )}
@@ -162,13 +176,22 @@ export function TeeSheetGrid({
                   {Array.from({ length: 4 }, (_, i) => {
                     const pos = i + 1;
                     const place = slot.places.find((p) => p.position === pos);
+                    const isDouble = place
+                      ? duplicateNames.has(
+                          normalizePlayerNameKey(place.playerName),
+                        )
+                      : false;
                     return (
-                      <td key={pos} className="teesheet-cell">
+                      <td
+                        key={pos}
+                        className={`teesheet-cell${isDouble ? " teesheet-cell-double" : ""}`}
+                      >
                         {place ? (
                           <FilledCell
                             name={place.playerName}
                             placeId={place.id}
                             isAdmin={isAdmin}
+                            doubleBooked={isDouble}
                           />
                         ) : canBook ? (
                           <EmptyCellBook
@@ -239,14 +262,24 @@ function FilledCell({
   name,
   placeId,
   isAdmin,
+  doubleBooked,
 }: {
   name: string;
   placeId: string;
   isAdmin: boolean;
+  doubleBooked?: boolean;
 }) {
   return (
-    <div className="teesheet-filled">
+    <div
+      className={`teesheet-filled${doubleBooked ? " teesheet-filled-double" : ""}`}
+      title={doubleBooked ? "Double booking — same name appears more than once on this sheet" : undefined}
+    >
       <span>{name}</span>
+      {doubleBooked ? (
+        <span className="teesheet-double-badge" aria-label="Double booking">
+          double booking
+        </span>
+      ) : null}
       {isAdmin ? <ClearButton placeId={placeId} /> : null}
     </div>
   );

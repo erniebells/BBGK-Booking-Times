@@ -300,6 +300,30 @@ label {
   min-height: 1.75rem;
 }
 
+.teesheet-cell-double {
+  background: #fde8e8 !important;
+  box-shadow: inset 0 0 0 2px #c62828;
+}
+
+.teesheet-filled-double {
+  color: #8b1a1a;
+  font-weight: 700;
+}
+
+.teesheet-double-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #c62828;
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.35rem;
+  white-space: nowrap;
+}
+
 .teesheet-empty {
   color: #999;
 }
