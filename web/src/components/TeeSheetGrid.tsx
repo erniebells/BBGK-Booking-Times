@@ -144,11 +144,11 @@ export function TeeSheetGrid({
         <SendSheetBar dayId={dayId} />
       )}
 
-      {/* Yellow TIME/TEE/Player table on all sizes; phones scroll horizontally. */}
+      {/* Yellow TIME/TEE/Player table; phones swipe this wrap (overflow-x). */}
       <p className="teesheet-scroll-hint md:hidden">
         Swipe sideways to see all player columns.
       </p>
-      <div className="teesheet-wrap">
+      <div className="teesheet-wrap" data-teesheet-scroll>
         <table className="teesheet-table">
           <thead>
             <tr>

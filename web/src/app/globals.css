@@ -17,9 +17,7 @@
   --font-display: var(--font-display);
 }
 
-html {
-  overflow-x: hidden;
-}
+/* Avoid overflow-x: hidden on html/body — it traps tee-sheet horizontal swipe. */
 
 body {
   background:
@@ -27,7 +25,6 @@ body {
     linear-gradient(180deg, #f7faf5 0%, var(--background) 40%, #e4ecdf 100%);
   color: var(--foreground);
   font-family: var(--font-sans), "Source Sans 3", system-ui, sans-serif;
-  overflow-x: hidden;
 }
 
 .font-display {
@@ -97,6 +94,14 @@ label {
 .card-stack {
   display: grid;
   gap: 1rem;
+  /* Allow tee-sheet wrap to shrink so overflow-x:auto can scroll */
+  min-width: 0;
+  width: 100%;
+}
+
+.app-main {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Space for sticky mobile bottom nav */
@@ -220,17 +225,24 @@ label {
 }
 
 .teesheet-wrap {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: visible;
   border: 1px solid #c9a80e;
   background: #fffef5;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
 }
 
 .teesheet-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 640px;
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.92rem;
 }
 
@@ -251,19 +263,16 @@ label {
   min-width: 7.5rem;
 }
 
-.teesheet-table td.teesheet-time,
-.teesheet-table td.teesheet-tee {
-  min-width: 4.5rem;
-  position: sticky;
-  left: 0;
-  z-index: 1;
+/* Sticky TIME only on wider screens — sticky + touch swipe fights on phones */
+@media (min-width: 768px) {
+  .teesheet-table td.teesheet-time {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
 }
 
-.teesheet-table td.teesheet-tee {
-  left: 4.5rem;
-}
-
-/* Phone: same yellow table, larger taps, horizontal scroll */
+/* Phone: same yellow table, larger taps, horizontal scroll to Player 4 */
 @media (max-width: 767px) {
   .teesheet-table {
     min-width: 720px;
@@ -277,6 +286,12 @@ label {
 
   .teesheet-table td {
     min-width: 8.25rem;
+  }
+
+  .teesheet-table td.teesheet-time,
+  .teesheet-table td.teesheet-tee {
+    min-width: 4.25rem;
+    position: static;
   }
 
   .teesheet-book {
