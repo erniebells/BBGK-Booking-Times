@@ -32,8 +32,8 @@ services:
       # Force non-Secure cookies for local http://localhost (NODE_ENV=production otherwise sets Secure).
       AUTH_COOKIE_SECURE: "false"
       NODE_ENV: production
-      # SMTP_* / WHATSAPP_* / TWILIO_* / FROM_EMAIL come from env_file: .env only.
-      # Do not set empty overrides here — they would wipe values from .env.
+      # SMTP_* / FROM_EMAIL / WHATSAPP_* (incl. WHATSAPP_TEMPLATE_*) / TWILIO_*
+      # come from env_file: .env only. Do not set empty overrides here — they wipe .env.
     ports:
       - "3000:3000"
     # Reach published Postgres via the host when container-to-container

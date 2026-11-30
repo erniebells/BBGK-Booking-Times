@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import {
   bookPlayerCell,
   adminClearPlayerCell,
@@ -8,6 +8,36 @@ import {
 } from "@/actions/booking";
 import { FormMessage } from "@/components/ActionForm";
 import { formatClubTime } from "@/lib/slots";
+
+const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
+
+function rememberNotifyFlash(message: string) {
+  try {
+    sessionStorage.setItem(
+      NOTIFY_FLASH_KEY,
+      JSON.stringify({ message, at: Date.now() }),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+function readNotifyFlash(): string | null {
+  try {
+    const raw = sessionStorage.getItem(NOTIFY_FLASH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { message?: string; at?: number };
+    if (!parsed.message) return null;
+    // Keep for 10 minutes
+    if (parsed.at && Date.now() - parsed.at > 10 * 60 * 1000) {
+      sessionStorage.removeItem(NOTIFY_FLASH_KEY);
+      return null;
+    }
+    return parsed.message;
+  } catch {
+    return null;
+  }
+}
 
 type Place = {
   id: string;
@@ -156,20 +186,40 @@ export function TeeSheetGrid({
   );
 }
 
-/** Sheet-level resend — survives cell remount after booking revalidate. */
+/** Sheet-level resend + lasting notify status (survives cell remount). */
 function SendSheetBar({ dayId }: { dayId: string }) {
   const [state, action, pending] = useActionState(finishBookingNotify, null);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFlash(readNotifyFlash());
+  }, []);
+
+  useEffect(() => {
+    if (state?.ok && state.message) {
+      rememberNotifyFlash(state.message);
+      setFlash(state.message);
+    } else if (state && !state.ok) {
+      rememberNotifyFlash(state.error);
+      setFlash(state.error);
+    }
+  }, [state]);
+
   return (
-    <form
-      action={action}
-      className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2 text-sm"
-    >
-      <input type="hidden" name="dayId" value={dayId} />
-      <button type="submit" className="btn btn-secondary" disabled={pending}>
-        {pending ? "Sending…" : "Finished — email / WhatsApp me this sheet"}
-      </button>
+    <div className="grid gap-2 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2 text-sm">
+      <form action={action} className="flex flex-wrap items-center gap-2">
+        <input type="hidden" name="dayId" value={dayId} />
+        <button type="submit" className="btn btn-secondary" disabled={pending}>
+          {pending ? "Sending…" : "Finished — email / WhatsApp me this sheet"}
+        </button>
+      </form>
       <FormMessage result={state} />
-    </form>
+      {!state && flash ? (
+        <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          {flash}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -248,6 +298,12 @@ function EmptyCellBook({
   const booked = Boolean(bookState && bookState.ok);
   const finished = Boolean(finishState && finishState.ok);
 
+  useEffect(() => {
+    if (bookState?.ok && bookState.message) {
+      rememberNotifyFlash(bookState.message);
+    }
+  }, [bookState]);
+
   return (
     <div className="teesheet-book-form">
       {!booked ? (
@@ -279,6 +335,9 @@ function EmptyCellBook({
         <div className="grid gap-1">
           <FormMessage result={bookState} />
           <FormMessage result={finishState} />
+          <p className="text-xs text-emerald-950/70">
+            Notify status is also kept above the sheet (Finished bar).
+          </p>
           {!finished ? (
             <form action={finishAction}>
               <input type="hidden" name="dayId" value={dayId} />
@@ -286,15 +345,14 @@ function EmptyCellBook({
                 {finishing ? "Sending…" : "Finished"}
               </button>
             </form>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => window.location.reload()}
-            >
-              Refresh sheet
-            </button>
-          )}
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => window.location.reload()}
+          >
+            Refresh sheet
+          </button>
         </div>
       )}
     </div>

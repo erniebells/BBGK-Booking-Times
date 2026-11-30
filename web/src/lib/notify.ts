@@ -1,6 +1,10 @@
 /**
  * Email (SMTP) + WhatsApp delivery for booking confirmations / Finished sheet.
  * When providers are unset: log to console and return mode "console".
+ *
+ * Meta Cloud: free-form text only works inside a 24h user-care window.
+ * Outside that window Meta rejects plain text — set WHATSAPP_TEMPLATE_NAME
+ * (+ WHATSAPP_TEMPLATE_LANG) to send an approved template instead.
  */
 
 import nodemailer from "nodemailer";
@@ -31,14 +35,24 @@ export function isWhatsAppConfigured(): boolean {
   return hasMeta || hasTwilio;
 }
 
-/** Normalize SA / international numbers to E.164 digits (no +). */
+/** Normalize SA / international numbers to E.164 digits (no +, no whatsapp:). */
 export function normalizeWhatsAppDigits(raw: string): string {
-  let digits = e164Digits(raw);
+  let s = raw.trim();
+  if (s.toLowerCase().startsWith("whatsapp:")) {
+    s = s.slice("whatsapp:".length).trim();
+  }
+  let digits = e164Digits(s);
   // Legacy profiles stored as local 0XXXXXXXXX → 27XXXXXXXXX
   if (digits.length === 10 && digits.startsWith("0")) {
     digits = `27${digits.slice(1)}`;
   }
   return digits;
+}
+
+function truncateParam(text: string, max = 900): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  return `${t.slice(0, max - 1)}…`;
 }
 
 export async function sendSmtpEmail(params: {
@@ -63,17 +77,39 @@ export async function sendSmtpEmail(params: {
     return {
       channel: "email",
       mode: "console",
-      detail: `Email logged to console (SMTP_HOST unset) for ${to}.`,
+      detail: `Email logged to console (SMTP_HOST unset) for ${to}. Set SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/FROM_EMAIL in web/.env and rebuild.`,
     };
   }
 
   const port = Number(env("SMTP_PORT") || "587");
   const user = env("SMTP_USER");
   const pass = env("SMTP_PASS");
-  const from = env("FROM_EMAIL") || user || "noreply@localhost";
+  const from = env("FROM_EMAIL");
+  if (!from) {
+    console.error(
+      `[notify:email] FROM_EMAIL unset while SMTP_HOST=${host} — refusing send`,
+    );
+    return {
+      channel: "email",
+      mode: "error",
+      detail:
+        "FROM_EMAIL is required when SMTP_HOST is set. Add FROM_EMAIL to web/.env and rebuild.",
+    };
+  }
+  if (!user || !pass) {
+    console.error(
+      `[notify:email] SMTP_USER/SMTP_PASS missing while SMTP_HOST=${host}`,
+    );
+    return {
+      channel: "email",
+      mode: "error",
+      detail:
+        "SMTP_USER and SMTP_PASS are required when SMTP_HOST is set. Check web/.env and rebuild.",
+    };
+  }
 
   console.info(
-    `[notify:email] Sending via SMTP host=${host} port=${port} from=${from} user_set=${Boolean(user)} to=${to}`,
+    `[notify:email] Sending via SMTP host=${host} port=${port} from=${from} user=${user} to=${to}`,
   );
 
   try {
@@ -82,7 +118,7 @@ export async function sendSmtpEmail(params: {
       port,
       secure: port === 465,
       requireTLS: port === 587,
-      auth: user ? { user, pass } : undefined,
+      auth: { user, pass },
     });
     const info = await transporter.sendMail({
       from,
@@ -91,7 +127,7 @@ export async function sendSmtpEmail(params: {
       text: params.text,
     });
     console.info(
-      `[notify:email] Sent to ${to} messageId=${info.messageId ?? "(none)"}`,
+      `[notify:email] Sent to ${to} messageId=${info.messageId ?? "(none)"} response=${info.response ?? ""}`,
     );
     return {
       channel: "email",
@@ -99,8 +135,23 @@ export async function sendSmtpEmail(params: {
       detail: `Email sent to ${to}.`,
     };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "SMTP send failed";
-    console.error(`[notify:email] Failed for ${to}:`, msg);
+    const err = e as {
+      message?: string;
+      response?: string;
+      responseCode?: number;
+      code?: string;
+      command?: string;
+    };
+    const msg = [
+      err.message ?? "SMTP send failed",
+      err.code ? `code=${err.code}` : "",
+      err.responseCode != null ? `responseCode=${err.responseCode}` : "",
+      err.command ? `command=${err.command}` : "",
+      err.response ? `response=${err.response}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    console.error(`[notify:email] Failed for ${to}:`, msg, e);
     return {
       channel: "email",
       mode: "error",
@@ -112,7 +163,83 @@ export async function sendSmtpEmail(params: {
 /** @deprecated alias — use sendSmtpEmail */
 export const sendEmailNotify = sendSmtpEmail;
 
-async function sendMetaWhatsApp(
+async function sendMetaWhatsAppTemplate(
+  toDigits: string,
+  subject: string,
+  text: string,
+): Promise<NotifyResult> {
+  const token = env("WHATSAPP_TOKEN");
+  const phoneId = env("WHATSAPP_PHONE_ID") || env("WHATSAPP_PHONE_NUMBER_ID");
+  const templateName = env("WHATSAPP_TEMPLATE_NAME");
+  const templateLang = env("WHATSAPP_TEMPLATE_LANG") || "en";
+  if (!token || !phoneId || !templateName) {
+    return {
+      channel: "whatsapp",
+      mode: "skipped",
+      detail: "Meta template env not set (WHATSAPP_TEMPLATE_NAME).",
+    };
+  }
+
+  // Many approved templates use 1–2 body variables. We send subject + short body.
+  // Align placeholders with your Meta template, or use a 1-param template and
+  // put a short notice in body param 1.
+  const paramCount = Number(env("WHATSAPP_TEMPLATE_BODY_PARAMS") || "2");
+  const bodyParams =
+    paramCount <= 1
+      ? [{ type: "text", text: truncateParam(`${subject}: ${text}`, 900) }]
+      : [
+          { type: "text", text: truncateParam(subject, 200) },
+          { type: "text", text: truncateParam(text, 900) },
+        ];
+
+  const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
+  const payload = {
+    messaging_product: "whatsapp",
+    to: toDigits,
+    type: "template",
+    template: {
+      name: templateName,
+      language: { code: templateLang },
+      components: [
+        {
+          type: "body",
+          parameters: bodyParams,
+        },
+      ],
+    },
+  };
+  console.info(
+    `[notify:whatsapp:meta] TEMPLATE name=${templateName} lang=${templateLang} to=${toDigits} params=${bodyParams.length}`,
+  );
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.text();
+  if (!res.ok) {
+    console.error(`[notify:whatsapp:meta] template ${res.status} ${body}`);
+    const short = body.length > 220 ? `${body.slice(0, 220)}…` : body;
+    return {
+      channel: "whatsapp",
+      mode: "error",
+      detail: `Meta WhatsApp template failed (${res.status}) for +${toDigits}: ${short}`,
+    };
+  }
+  console.info(
+    `[notify:whatsapp:meta] template OK to=+${toDigits} ${body.slice(0, 120)}`,
+  );
+  return {
+    channel: "whatsapp",
+    mode: "sent",
+    detail: `WhatsApp template "${templateName}" sent via Meta to +${toDigits}.`,
+  };
+}
+
+async function sendMetaWhatsAppText(
   toDigits: string,
   text: string,
 ): Promise<NotifyResult> {
@@ -128,7 +255,7 @@ async function sendMetaWhatsApp(
 
   const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
   console.info(
-    `[notify:whatsapp:meta] POST phone_id=${phoneId} to=${toDigits} chars=${text.length}`,
+    `[notify:whatsapp:meta] TEXT phone_id=${phoneId} to=${toDigits} chars=${text.length}`,
   );
   const res = await fetch(url, {
     method: "POST",
@@ -145,20 +272,60 @@ async function sendMetaWhatsApp(
   });
   const body = await res.text();
   if (!res.ok) {
-    console.error(`[notify:whatsapp:meta] ${res.status} ${body}`);
-    const short = body.length > 180 ? `${body.slice(0, 180)}…` : body;
+    console.error(`[notify:whatsapp:meta] text ${res.status} ${body}`);
+    const short = body.length > 220 ? `${body.slice(0, 220)}…` : body;
+    const outsideWindow =
+      /131047|130472|(#?\s*131047)|outside.*24|session/i.test(body);
+    const hint = outsideWindow
+      ? " Free-form text only works within Meta's 24h window — set WHATSAPP_TEMPLATE_NAME (+ WHATSAPP_TEMPLATE_LANG) for business-initiated messages."
+      : "";
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Meta WhatsApp failed (${res.status}) for +${toDigits}: ${short}`,
+      detail: `Meta WhatsApp text failed (${res.status}) for +${toDigits}: ${short}.${hint}`,
     };
   }
-  console.info(`[notify:whatsapp:meta] OK to=+${toDigits} ${body.slice(0, 120)}`);
+  console.info(`[notify:whatsapp:meta] text OK to=+${toDigits}`);
   return {
     channel: "whatsapp",
     mode: "sent",
-    detail: `WhatsApp sent via Meta to +${toDigits}.`,
+    detail: `WhatsApp text sent via Meta to +${toDigits}.`,
   };
+}
+
+async function sendMetaWhatsApp(
+  toDigits: string,
+  subject: string,
+  text: string,
+): Promise<NotifyResult> {
+  const templateName = env("WHATSAPP_TEMPLATE_NAME");
+  // Prefer template when configured (works outside 24h window).
+  if (templateName) {
+    const templated = await sendMetaWhatsAppTemplate(toDigits, subject, text);
+    if (templated.mode === "sent") return templated;
+    // Fall through to text only if explicitly allowed.
+    if (env("WHATSAPP_FALLBACK_TEXT").toLowerCase() !== "true") {
+      return templated;
+    }
+    console.warn(
+      `[notify:whatsapp:meta] template failed; WHATSAPP_FALLBACK_TEXT=true — trying free-form text`,
+    );
+  }
+  const textResult = await sendMetaWhatsAppText(
+    toDigits,
+    `${subject}\n\n${text}`,
+  );
+  if (
+    textResult.mode === "error" &&
+    !templateName &&
+    /24h|131047|template/i.test(textResult.detail)
+  ) {
+    return {
+      ...textResult,
+      detail: `${textResult.detail} Configure WHATSAPP_TEMPLATE_NAME in web/.env.`,
+    };
+  }
+  return textResult;
 }
 
 async function sendTwilioWhatsApp(
@@ -198,7 +365,7 @@ async function sendTwilioWhatsApp(
   const body = await res.text();
   if (!res.ok) {
     console.error(`[notify:whatsapp:twilio] ${res.status} ${body}`);
-    const short = body.length > 180 ? `${body.slice(0, 180)}…` : body;
+    const short = body.length > 220 ? `${body.slice(0, 220)}…` : body;
     return {
       channel: "whatsapp",
       mode: "error",
@@ -214,6 +381,7 @@ async function sendTwilioWhatsApp(
 
 export async function sendWhatsAppNotify(params: {
   to: string;
+  subject?: string;
   text: string;
 }): Promise<NotifyResult> {
   const raw = params.to.trim();
@@ -226,12 +394,12 @@ export async function sendWhatsAppNotify(params: {
   }
 
   const digits = normalizeWhatsAppDigits(raw);
-  if (digits.length < 10) {
-    console.error(`[notify:whatsapp] Invalid number raw=${JSON.stringify(raw)}`);
+  if (digits.length < 10 || digits.startsWith("0")) {
+    console.error(`[notify:whatsapp] Invalid number raw=${JSON.stringify(raw)} digits=${digits}`);
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Invalid WhatsApp number "${raw}". Use +27… in My Details.`,
+      detail: `Invalid WhatsApp number "${raw}" (normalized=${digits || "empty"}). Use +27… in My Details.`,
     };
   }
 
@@ -242,7 +410,7 @@ export async function sendWhatsAppNotify(params: {
     return {
       channel: "whatsapp",
       mode: "console",
-      detail: `WhatsApp logged to console (provider unset) for +${digits}.`,
+      detail: `WhatsApp logged to console (provider unset) for +${digits}. Set WHATSAPP_TOKEN + WHATSAPP_PHONE_ID (and WHATSAPP_TEMPLATE_NAME for outside-24h).`,
     };
   }
 
@@ -254,14 +422,15 @@ export async function sendWhatsAppNotify(params: {
     Boolean(env("TWILIO_TOKEN")) &&
     Boolean(env("TWILIO_WHATSAPP_FROM"));
 
+  const subject = params.subject ?? "Tee sheet";
   if (hasMeta) {
-    const meta = await sendMetaWhatsApp(digits, params.text);
+    const meta = await sendMetaWhatsApp(digits, subject, params.text);
     if (meta.mode === "sent" || !hasTwilio) return meta;
     console.warn(
       `[notify:whatsapp] Meta failed; trying Twilio. ${meta.detail}`,
     );
   }
-  return sendTwilioWhatsApp(digits, params.text);
+  return sendTwilioWhatsApp(digits, `${subject}\n\n${params.text}`);
 }
 
 export async function notifyEmailAndWhatsApp(params: {
@@ -281,7 +450,8 @@ export async function notifyEmailAndWhatsApp(params: {
   results.push(
     await sendWhatsAppNotify({
       to: params.whatsapp ?? "",
-      text: `${params.subject}\n\n${params.text}`,
+      subject: params.subject,
+      text: params.text,
     }),
   );
   return results;
@@ -298,12 +468,24 @@ export async function sendBookingConfirmation(params: {
   text: string;
 }): Promise<NotifyResult[]> {
   console.info(
-    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()}`,
+    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"}`,
   );
   return notifyEmailAndWhatsApp(params);
 }
 
 /** Format notify results for UI messages. */
 export function formatNotifyDetails(results: NotifyResult[]): string {
-  return results.map((r) => r.detail).join(" ");
+  return results.map((r) => `[${r.channel}:${r.mode}] ${r.detail}`).join(" ");
+}
+
+/**
+ * True when at least one configured channel actually sent.
+ * Console-only does not count as real delivery when SMTP/WA env are set for the other channel.
+ */
+export function notifyHadRealDelivery(results: NotifyResult[]): boolean {
+  return results.some((r) => r.mode === "sent");
+}
+
+export function notifyHadHardFailure(results: NotifyResult[]): boolean {
+  return results.some((r) => r.mode === "error");
 }

@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { buildDaySheetSummary } from "@/lib/sheet-summary";
 import {
   formatNotifyDetails,
+  notifyHadHardFailure,
+  notifyHadRealDelivery,
   sendBookingConfirmation,
 } from "@/lib/notify";
 import { writeAudit } from "@/lib/audit";
@@ -36,6 +38,9 @@ async function notifyPlayerSheet(
   }
 
   const whatsapp = user.whatsapp || user.phone;
+  console.info(
+    `[notify] notifyPlayerSheet user=${userId} day=${dayId} email=${user.email} whatsapp=${whatsapp ?? "(none)"}`,
+  );
   const results = await sendBookingConfirmation({
     email: user.email,
     whatsapp,
@@ -54,24 +59,40 @@ async function notifyPlayerSheet(
       channels: results.map((r) => ({
         channel: r.channel,
         mode: r.mode,
+        detail: r.detail.slice(0, 240),
       })),
     },
   });
 
   const detail = formatNotifyDetails(results);
-  const failed = results.filter((r) => r.mode === "error");
-  const delivered = results.filter((r) => r.mode === "sent" || r.mode === "console");
-  if (delivered.length === 0 && failed.length > 0) {
+  const real = notifyHadRealDelivery(results);
+  const hardFail = notifyHadHardFailure(results);
+  // Console-only (providers unset) is ok for local; hard failures must surface.
+  if (hardFail && !real) {
     return { ok: false as const, error: `Could not send sheet. ${detail}` };
   }
-  return { ok: true as const, detail, results };
+  if (hardFail && real) {
+    return {
+      ok: true as const,
+      detail: `Partial send. ${detail}`,
+      results,
+      partial: true as const,
+    };
+  }
+  return { ok: true as const, detail, results, partial: false as const };
 }
 
 /** Book a single empty player cell (Player 1–4). Any name allowed. */
 export async function bookPlayerCell(
   _prev: ActionResult | null,
   formData: FormData,
-): Promise<ActionResult & { reference?: string }> {
+): Promise<
+  ActionResult & {
+    reference?: string;
+    notifyOk?: boolean;
+    notifyDetail?: string;
+  }
+> {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Sign in to book." };
   if (!canBookSession(session.user)) {
@@ -104,26 +125,27 @@ export async function bookPlayerCell(
       asAdmin: session.user.role === "ADMIN",
     });
 
-    // Always attempt email + WhatsApp on book (My Details contacts).
-    // Finished remains a resend — revalidate used to unmount Finished before click.
+    // Always await email + WhatsApp on book (My Details contacts).
     const notify = await notifyPlayerSheet(
       session.user.id,
       slot.dayId,
       "booking.confirm_notify",
     );
 
-    revalidatePath("/days", "layout");
+    // Do NOT revalidate /days layout here — it remounts the cell and hides the
+    // notify status message. Bookings list can refresh; sheet uses Finished/Refresh.
     revalidatePath("/bookings");
-    revalidatePath("/admin", "layout");
 
     const notifyMsg = notify.ok
-      ? ` Sheet sent: ${notify.detail}`
-      : ` Sheet notify: ${notify.error}`;
+      ? ` Notify: ${notify.detail}`
+      : ` Notify FAILED: ${notify.error}`;
 
     return {
       ok: true,
-      message: `Place booked.${notifyMsg} You can use Finished to resend.`,
+      message: `Place booked.${notifyMsg} Use “Finished — email / WhatsApp me this sheet” to resend, then Refresh sheet.`,
       reference: booking.reference,
+      notifyOk: notify.ok,
+      notifyDetail: notify.ok ? notify.detail : notify.error,
     };
   } catch (e) {
     return {

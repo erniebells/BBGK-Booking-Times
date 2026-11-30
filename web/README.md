@@ -70,11 +70,33 @@ Unset providers → message logged to the app console (dev-friendly). Set in `we
 
 | Channel | Env vars |
 |---------|----------|
-| **SMTP email** | `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASS`, `FROM_EMAIL` |
-| **Meta WhatsApp** | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` |
+| **SMTP email** | `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASS`, **`FROM_EMAIL` (required)** |
+| **Meta WhatsApp** | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, plus **`WHATSAPP_TEMPLATE_NAME`** / `WHATSAPP_TEMPLATE_LANG` for outside-24h sends |
 | **Twilio WhatsApp** | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_WHATSAPP_FROM` (e.g. `whatsapp:+14155238886`) |
 
-Meta is tried first when both Meta and Twilio are configured. SA numbers like `082…` are normalized to `27…`. See `web/.env.example`.
+Meta free-form text only works inside the **24h** window; booking confirms almost always need an approved **template**. Numbers are sent as digits only (`2782…`, no `+` / `whatsapp:`). See `web/.env.example`.
+
+#### Ernest — notify debug greps + minimal curl
+
+```bash
+cd web && git pull && docker compose up -d --build
+# confirm env reached the container (values redacted):
+docker compose exec app printenv | grep -E '^(SMTP_|FROM_EMAIL|WHATSAPP_|TWILIO_)' | sed 's/=.*/=***/'
+
+# after booking / Finished:
+docker compose logs app --tail 200 | grep -E '\[notify'
+```
+
+Look for `sendBookingConfirmation`, `Sending via SMTP`, `TEMPLATE` / `TEXT`, and any `Failed` / `template failed` / `SMTP_HOST unset` / `FROM_EMAIL`.
+
+Minimal Meta Graph smoke (replace TOKEN / PHONE_ID / TO_DIGITS; use a template outside 24h):
+
+```bash
+curl -sS -X POST "https://graph.facebook.com/v21.0/$WHATSAPP_PHONE_ID/messages" \
+  -H "Authorization: Bearer $WHATSAPP_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"messaging_product\":\"whatsapp\",\"to\":\"$TO_DIGITS\",\"type\":\"template\",\"template\":{\"name\":\"$WHATSAPP_TEMPLATE_NAME\",\"language\":{\"code\":\"${WHATSAPP_TEMPLATE_LANG:-en}\"},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Test subject\"},{\"type\":\"text\",\"text\":\"Test body\"}]}]}}"
+```
 
 Admin can clear any name. Reset a player under Admin → Accounts.
 

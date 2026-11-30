@@ -13,4 +13,8 @@ describe("normalizeWhatsAppDigits", () => {
   it("keeps already-international numbers", () => {
     expect(normalizeWhatsAppDigits("27821234567")).toBe("27821234567");
   });
+
+  it("strips whatsapp: prefix (Twilio-style)", () => {
+    expect(normalizeWhatsAppDigits("whatsapp:+27821234567")).toBe("27821234567");
+  });
 });
