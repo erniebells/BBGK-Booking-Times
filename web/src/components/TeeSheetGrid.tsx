@@ -379,6 +379,7 @@ function EmptyCellBook({
   /** Inline “Book” text for a seat row */
   inline?: boolean;
 }) {
+  // Hooks must run unconditionally (no early returns above this block).
   const [open, setOpen] = useState(false);
   const [bookState, bookAction, booking] = useActionState(bookPlayerCell, null);
   const [finishState, finishAction, finishing] = useActionState(
@@ -391,6 +392,18 @@ function EmptyCellBook({
       rememberNotifyFlash(bookState.message);
     }
   }, [bookState]);
+
+  const booked = Boolean(bookState && bookState.ok);
+  const finished = Boolean(finishState && finishState.ok);
+  const shareText =
+    booked && dateLabel && timeLabel
+      ? bookingShareMessage({
+          dateLabel,
+          timeLabel,
+          teeLabel,
+          players: `Player ${position} booked`,
+        })
+      : null;
 
   if (!open) {
     if (inline) {
@@ -414,18 +427,6 @@ function EmptyCellBook({
       </button>
     );
   }
-
-  const booked = Boolean(bookState && bookState.ok);
-  const finished = Boolean(finishState && finishState.ok);
-  const shareText =
-    booked && dateLabel && timeLabel
-      ? bookingShareMessage({
-          dateLabel,
-          timeLabel,
-          teeLabel,
-          players: `Player ${position} booked`,
-        })
-      : null;
 
   return (
     <div className={`teesheet-book-form ${compact || inline ? "teesheet-book-form-wide" : ""}`}>
