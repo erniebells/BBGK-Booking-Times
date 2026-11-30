@@ -6,6 +6,8 @@
   --fairway: #1f5c3a;
   --sand: #d8c7a2;
   --sky: #cfe0ef;
+  --theme: #0a3d2e;
+  --mobile-nav-h: 64px;
 }
 
 @theme inline {
@@ -14,6 +16,8 @@
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
 }
+
+/* Avoid overflow-x: hidden on html/body — it traps tee-sheet horizontal swipe. */
 
 body {
   background:
@@ -40,8 +44,10 @@ textarea {
   width: 100%;
   border: 1px solid rgb(16 36 24 / 0.2);
   border-radius: 0.5rem;
-  padding: 0.55rem 0.75rem;
+  padding: 0.7rem 0.85rem;
+  min-height: 48px;
   background: #fff;
+  font-size: 16px; /* avoid iOS zoom */
 }
 
 label {
@@ -58,7 +64,8 @@ label {
   border-radius: 0.5rem;
   background: var(--fairway);
   color: white;
-  padding: 0.55rem 1rem;
+  padding: 0.7rem 1.1rem;
+  min-height: 48px;
   font-weight: 600;
 }
 
@@ -72,7 +79,303 @@ label {
   border: 1px solid rgb(31 92 58 / 0.35);
 }
 
+.tap-target {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.tap-target-inline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 0.15rem;
+}
+
 .card-stack {
   display: grid;
   gap: 1rem;
+  /* Allow tee-sheet wrap to shrink so overflow-x:auto can scroll */
+  min-width: 0;
+  width: 100%;
 }
+
+.app-main {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Space for sticky mobile bottom nav */
+@media (max-width: 767px) {
+  body.has-mobile-nav .app-main {
+    padding-bottom: calc(var(--mobile-nav-h) + 1.25rem);
+  }
+  body.has-mobile-nav .app-footer {
+    padding-bottom: calc(var(--mobile-nav-h) + 1.5rem);
+  }
+  /* Book / My Bookings / Logout live in bottom nav on phones */
+  .site-header-nav a[href="/days"],
+  .site-header-nav a[href="/bookings"] {
+    display: none;
+  }
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    min-height: var(--mobile-nav-h);
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
+    background: #0a3d2e;
+    color: #f5f7f4;
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+    box-shadow: 0 -4px 20px rgb(0 0 0 / 0.15);
+  }
+
+  .mobile-nav-item,
+  .mobile-nav-item-form {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    min-height: 48px;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .mobile-nav-item-form {
+    margin: 0;
+  }
+
+  .mobile-nav-item-form .mobile-nav-item {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .mobile-nav-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .mobile-nav-item.is-active {
+    background: rgb(255 255 255 / 0.12);
+    border-radius: 0.5rem;
+  }
+}
+
+.install-banner {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 1rem 0;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(10 61 46 / 0.25);
+  background: #fffef8;
+  max-width: 40rem;
+}
+
+@media (min-width: 640px) {
+  .install-banner {
+    margin-left: auto;
+    margin-right: auto;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
+.install-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Yellow club tee-sheet grid (English labels) */
+.teesheet-sponsor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: #f5d547;
+  color: #1a1a1a;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  border: 1px solid #c9a80e;
+}
+
+.teesheet-scroll-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgb(16 36 24 / 0.55);
+}
+
+.teesheet-wrap {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  border: 1px solid #c9a80e;
+  background: #fffef5;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.teesheet-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.92rem;
+}
+
+.teesheet-table th {
+  background: #f5d547;
+  border: 1px solid #c9a80e;
+  padding: 0.55rem 0.6rem;
+  text-align: left;
+  font-weight: 700;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.teesheet-table td {
+  border: 1px solid #d6c56a;
+  padding: 0.45rem 0.5rem;
+  vertical-align: middle;
+  min-width: 7.5rem;
+}
+
+/* Sticky TIME only on wider screens — sticky + touch swipe fights on phones */
+@media (min-width: 768px) {
+  .teesheet-table td.teesheet-time {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+}
+
+/* Phone: same yellow table, larger taps, horizontal scroll to Player 4 */
+@media (max-width: 767px) {
+  .teesheet-table {
+    min-width: 720px;
+    font-size: 0.95rem;
+  }
+
+  .teesheet-table th,
+  .teesheet-table td {
+    padding: 0.55rem 0.55rem;
+  }
+
+  .teesheet-table td {
+    min-width: 8.25rem;
+  }
+
+  .teesheet-table td.teesheet-time,
+  .teesheet-table td.teesheet-tee {
+    min-width: 4.25rem;
+    position: static;
+  }
+
+  .teesheet-book {
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
+}
+
+.teesheet-time,
+.teesheet-tee {
+  font-weight: 700;
+  white-space: nowrap;
+  background: #fff8d1;
+}
+
+.teesheet-filled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+}
+
+.teesheet-cell-double {
+  background: #fde8e8 !important;
+  box-shadow: inset 0 0 0 2px #c62828;
+}
+
+.teesheet-filled-double {
+  color: #8b1a1a;
+  font-weight: 700;
+}
+
+.teesheet-double-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #c62828;
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.35rem;
+  white-space: nowrap;
+}
+
+.teesheet-empty {
+  color: #999;
+}
+
+.teesheet-book {
+  width: 100%;
+  min-height: 48px;
+  border: 1px dashed #b89f20;
+  background: #fffce8;
+  color: #5c4d00;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.teesheet-book:hover {
+  background: #fff3b0;
+}
+
+.teesheet-book-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.teesheet-book-form input {
+  padding: 0.55rem 0.65rem;
+  font-size: 16px;
+}
+
+.teesheet-clear {
+  font-size: 0.7rem;
+  color: #8b1a1a;
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+}
+
