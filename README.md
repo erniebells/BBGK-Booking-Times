@@ -18,7 +18,7 @@ docker compose up -d --build
 docker compose exec app npm run db:seed
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Tee sheets: `/days`.
+Open [http://localhost:3025](http://localhost:3025) (Docker publishes host port **3025** → app **3000**). Tee sheets: `/days`.
 
 Set in `web/.env`: `AUTH_SECRET`, `INITIAL_MEMBER_PASSWORD`, `ADMIN_PASSWORD`.
 

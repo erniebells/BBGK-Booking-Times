@@ -23,7 +23,8 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql://golf:golf@db:5432/golf_tee
-      AUTH_URL: http://localhost:3000
+      # Host publishes 3025; app still listens on 3000 inside the container.
+      AUTH_URL: http://localhost:3025
       AUTH_TRUST_HOST: "true"
       # Explicit passthrough so admin/club passwords are always in the app process
       # (env_file alone is easy to miss if .env is incomplete).
@@ -35,7 +36,7 @@ services:
       # SMTP_* / FROM_EMAIL / WHATSAPP_* (incl. WHATSAPP_TEMPLATE_*) / TWILIO_*
       # come from env_file: .env only. Do not set empty overrides here — they wipe .env.
     ports:
-      - "3000:3000"
+      - "3025:3000"
     # Reach published Postgres via the host when container-to-container
     # bridge L2 is unavailable (keeps hostname `db` in DATABASE_URL).
     extra_hosts:

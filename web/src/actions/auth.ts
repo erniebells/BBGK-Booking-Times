@@ -102,7 +102,7 @@ export async function loginAction(
       return {
         ok: false,
         error:
-          "Sign-in failed after password check. If you use http://localhost, ensure AUTH_URL=http://localhost:3000 (not https) so the session cookie is not Secure-only.",
+          "Sign-in failed after password check. If you use http://localhost, ensure AUTH_URL=http://localhost:3025 (not https) so the session cookie is not Secure-only.",
       };
     }
   } catch (e) {

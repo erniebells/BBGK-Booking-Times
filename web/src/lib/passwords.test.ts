@@ -62,7 +62,7 @@ describe("secureAuthCookiesEnabled", () => {
   });
 
   it("is false for http AUTH_URL even when NODE_ENV=production", () => {
-    process.env.AUTH_URL = "http://localhost:3000";
+    process.env.AUTH_URL = "http://localhost:3025";
     process.env.NODE_ENV = "production";
     delete process.env.AUTH_COOKIE_SECURE;
     expect(secureAuthCookiesEnabled()).toBe(false);
@@ -81,7 +81,7 @@ describe("secureAuthCookiesEnabled", () => {
   });
 
   it("strips quotes on AUTH_URL", () => {
-    process.env.AUTH_URL = '"http://localhost:3000"';
+    process.env.AUTH_URL = '"http://localhost:3025"';
     process.env.NODE_ENV = "production";
     expect(secureAuthCookiesEnabled()).toBe(false);
   });

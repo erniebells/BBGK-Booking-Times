@@ -14,7 +14,7 @@ cp .env.example .env   # first time only
 docker compose up -d --build
 docker compose exec app npm run db:seed
 # Seed upserts clubName to Boggomsbaai Golf Club (fixes legacy Demo Golf Club in DB).
-curl -I http://localhost:3000
+curl -I http://localhost:3025
 ```
 
 After a branding pull: **`git pull` → `docker compose up -d --build` → `docker compose exec app npm run db:seed`**. Migrate deploy on container start also renames Demo → Boggomsbaai; `getClubSettings()` upgrades a leftover Demo name on the next request.
@@ -27,7 +27,7 @@ After a branding pull: **`git pull` → `docker compose up -d --build` → `dock
 | Player (first) | *(leave blank)* | `INITIAL_MEMBER_PASSWORD` (e.g. `BBGK2026`) | My Details (view-only) |
 | Player (ongoing) | your email | last **4** digits of SA ID | `/days` |
 
-**Admin email must be `admin@demo.golf`** — that is the seeded `ADMIN` row. Env `ADMIN_PASSWORD` always works for that user (even if the DB bcrypt hash is stale). Seeded bcrypt still works as a fallback. Prefer unquoted values in `.env` (`ADMIN_PASSWORD=admin123!`). Use **http://localhost:3000** (not https) so the session cookie is not Secure-only.
+**Admin email must be `admin@demo.golf`** — that is the seeded `ADMIN` row. Env `ADMIN_PASSWORD` always works for that user (even if the DB bcrypt hash is stale). Seeded bcrypt still works as a fallback. Prefer unquoted values in `.env` (`ADMIN_PASSWORD=admin123!`). Use **http://localhost:3025** (not https) so the session cookie is not Secure-only. Docker maps host **3025** → container **3000**.
 
 #### Ernest — exact test after pull (PR #6)
 
@@ -35,7 +35,7 @@ After a branding pull: **`git pull` → `docker compose up -d --build` → `dock
 cd web
 git pull
 # Confirm web/.env has (unquoted):
-#   AUTH_URL=http://localhost:3000
+#   AUTH_URL=http://localhost:3025
 #   ADMIN_PASSWORD=admin123!
 #   AUTH_SECRET=<same stable secret as before>
 docker compose up -d --build
@@ -43,7 +43,7 @@ docker compose up -d --build
 # docker compose exec app npm run db:seed
 ```
 
-1. Open **http://localhost:3000/login** (http, not https).
+1. Open **http://localhost:3025/login** (http, not https).
 2. Email: `admin@demo.golf`
 3. Password: exact value of `ADMIN_PASSWORD` in `web/.env` (default `admin123!`).
 4. Submit → should land on **`/admin`** (not “invalid club password/email/ID”).
