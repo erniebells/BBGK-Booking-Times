@@ -47,6 +47,8 @@ async function notifyPlayerSheet(
     whatsapp,
     subject: summary.subject,
     text: summary.text,
+    // Meta {{1}} date+time, {{2}} fourball — email still gets full sheet text.
+    templateBody: summary.whatsappTemplate,
   });
 
   await writeAudit({

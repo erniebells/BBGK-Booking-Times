@@ -163,10 +163,16 @@ export async function sendSmtpEmail(params: {
 /** @deprecated alias — use sendSmtpEmail */
 export const sendEmailNotify = sendSmtpEmail;
 
+export type WhatsAppTemplateBody = {
+  /** {{1}} playing date + tee-off time */
+  param1: string;
+  /** {{2}} fourball names (Open for empty seats) */
+  param2: string;
+};
+
 async function sendMetaWhatsAppTemplate(
   toDigits: string,
-  subject: string,
-  text: string,
+  templateBody: WhatsAppTemplateBody,
 ): Promise<NotifyResult> {
   const token = env("WHATSAPP_TOKEN");
   const phoneId = env("WHATSAPP_PHONE_ID") || env("WHATSAPP_PHONE_NUMBER_ID");
@@ -180,16 +186,16 @@ async function sendMetaWhatsAppTemplate(
     };
   }
 
-  // Many approved templates use 1–2 body variables. We send subject + short body.
-  // Align placeholders with your Meta template, or use a 1-param template and
-  // put a short notice in body param 1.
+  // Default 2 params: {{1}} date+time, {{2}} fourball — not subject+full sheet.
   const paramCount = Number(env("WHATSAPP_TEMPLATE_BODY_PARAMS") || "2");
+  const p1 = truncateParam(templateBody.param1, 200);
+  const p2 = truncateParam(templateBody.param2, 900);
   const bodyParams =
     paramCount <= 1
-      ? [{ type: "text", text: truncateParam(`${subject}: ${text}`, 900) }]
+      ? [{ type: "text", text: truncateParam(`${p1}: ${p2}`, 900) }]
       : [
-          { type: "text", text: truncateParam(subject, 200) },
-          { type: "text", text: truncateParam(text, 900) },
+          { type: "text", text: p1 },
+          { type: "text", text: p2 },
         ];
 
   const url = `https://graph.facebook.com/v21.0/${phoneId}/messages`;
@@ -209,7 +215,7 @@ async function sendMetaWhatsAppTemplate(
     },
   };
   console.info(
-    `[notify:whatsapp:meta] TEMPLATE name=${templateName} lang=${templateLang} to=${toDigits} params=${bodyParams.length}`,
+    `[notify:whatsapp:meta] TEMPLATE name=${templateName} lang=${templateLang} to=${toDigits} params=${bodyParams.length} {{1}}=${JSON.stringify(p1)} {{2}}=${JSON.stringify(p2.slice(0, 120))}`,
   );
   const res = await fetch(url, {
     method: "POST",
@@ -295,13 +301,13 @@ async function sendMetaWhatsAppText(
 
 async function sendMetaWhatsApp(
   toDigits: string,
-  subject: string,
-  text: string,
+  freeFormText: string,
+  templateBody?: WhatsAppTemplateBody | null,
 ): Promise<NotifyResult> {
   const templateName = env("WHATSAPP_TEMPLATE_NAME");
   // Prefer template when configured (works outside 24h window).
-  if (templateName) {
-    const templated = await sendMetaWhatsAppTemplate(toDigits, subject, text);
+  if (templateName && templateBody?.param1 && templateBody?.param2) {
+    const templated = await sendMetaWhatsAppTemplate(toDigits, templateBody);
     if (templated.mode === "sent") return templated;
     // Fall through to text only if explicitly allowed.
     if (env("WHATSAPP_FALLBACK_TEXT").toLowerCase() !== "true") {
@@ -310,11 +316,12 @@ async function sendMetaWhatsApp(
     console.warn(
       `[notify:whatsapp:meta] template failed; WHATSAPP_FALLBACK_TEXT=true — trying free-form text`,
     );
+  } else if (templateName && !templateBody?.param1) {
+    console.warn(
+      `[notify:whatsapp:meta] WHATSAPP_TEMPLATE_NAME set but no {{1}}/{{2}} params built — skipping template`,
+    );
   }
-  const textResult = await sendMetaWhatsAppText(
-    toDigits,
-    `${subject}\n\n${text}`,
-  );
+  const textResult = await sendMetaWhatsAppText(toDigits, freeFormText);
   if (
     textResult.mode === "error" &&
     !templateName &&
@@ -382,7 +389,10 @@ async function sendTwilioWhatsApp(
 export async function sendWhatsAppNotify(params: {
   to: string;
   subject?: string;
+  /** Free-form / Twilio body (short confirm or full sheet). */
   text: string;
+  /** Meta template {{1}}/{{2}} — preferred when WHATSAPP_TEMPLATE_NAME is set. */
+  templateBody?: WhatsAppTemplateBody | null;
 }): Promise<NotifyResult> {
   const raw = params.to.trim();
   if (!raw) {
@@ -403,9 +413,15 @@ export async function sendWhatsAppNotify(params: {
     };
   }
 
+  const subject = params.subject ?? "Tee sheet";
+  const freeForm =
+    params.templateBody?.param1 && params.templateBody?.param2
+      ? `${subject}\n\n${params.templateBody.param1}\n${params.templateBody.param2}`
+      : params.text;
+
   if (!isWhatsAppConfigured()) {
     console.info(
-      `[notify:whatsapp] Provider unset — console only. To: +${digits}\n\n${params.text}`,
+      `[notify:whatsapp] Provider unset — console only. To: +${digits}\n\n${freeForm}`,
     );
     return {
       channel: "whatsapp",
@@ -422,22 +438,27 @@ export async function sendWhatsAppNotify(params: {
     Boolean(env("TWILIO_TOKEN")) &&
     Boolean(env("TWILIO_WHATSAPP_FROM"));
 
-  const subject = params.subject ?? "Tee sheet";
   if (hasMeta) {
-    const meta = await sendMetaWhatsApp(digits, subject, params.text);
+    const meta = await sendMetaWhatsApp(
+      digits,
+      freeForm,
+      params.templateBody,
+    );
     if (meta.mode === "sent" || !hasTwilio) return meta;
     console.warn(
       `[notify:whatsapp] Meta failed; trying Twilio. ${meta.detail}`,
     );
   }
-  return sendTwilioWhatsApp(digits, `${subject}\n\n${params.text}`);
+  return sendTwilioWhatsApp(digits, freeForm);
 }
 
 export async function notifyEmailAndWhatsApp(params: {
   email?: string | null;
   whatsapp?: string | null;
   subject: string;
+  /** Full sheet for email. */
   text: string;
+  templateBody?: WhatsAppTemplateBody | null;
 }): Promise<NotifyResult[]> {
   const results: NotifyResult[] = [];
   results.push(
@@ -452,6 +473,7 @@ export async function notifyEmailAndWhatsApp(params: {
       to: params.whatsapp ?? "",
       subject: params.subject,
       text: params.text,
+      templateBody: params.templateBody,
     }),
   );
   return results;
@@ -459,16 +481,17 @@ export async function notifyEmailAndWhatsApp(params: {
 
 /**
  * Booking confirmation / Finished sheet notify entry point.
- * Sends the full tee sheet summary to the player's email + WhatsApp from My Details.
+ * Email: full tee sheet. WhatsApp template: {{1}} date+time, {{2}} fourball.
  */
 export async function sendBookingConfirmation(params: {
   email?: string | null;
   whatsapp?: string | null;
   subject: string;
   text: string;
+  templateBody?: WhatsAppTemplateBody | null;
 }): Promise<NotifyResult[]> {
   console.info(
-    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"}`,
+    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"} {{1}}=${params.templateBody?.param1 ?? "(none)"}`,
   );
   return notifyEmailAndWhatsApp(params);
 }

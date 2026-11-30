@@ -76,6 +76,21 @@ Unset providers → message logged to the app console (dev-friendly). Set in `we
 
 Meta free-form text only works inside the **24h** window; booking confirms almost always need an approved **template**. Numbers are sent as digits only (`2782…`, no `+` / `whatsapp:`). See `web/.env.example`.
 
+**Email** gets the full day sheet. **WhatsApp template** uses two body params (default `WHATSAPP_TEMPLATE_BODY_PARAMS=2`):
+
+| Param | Content | Example |
+|-------|---------|---------|
+| `{{1}}` | Playing date + tee-off time (one string; shotgun adds Tee N) | `Sat 6 Dec 2025, 07:30` |
+| `{{2}}` | That fourball: all names; empty seats **Open** | `P1: Alice · P2: Bob · P3: Open · P4: Open` |
+
+Sample Meta template body to approve:
+
+```text
+Booking confirmed.
+Playing: {{1}}
+Fourball: {{2}}
+```
+
 #### Ernest — notify debug greps + minimal curl
 
 ```bash
@@ -87,7 +102,7 @@ docker compose exec app printenv | grep -E '^(SMTP_|FROM_EMAIL|WHATSAPP_|TWILIO_
 docker compose logs app --tail 200 | grep -E '\[notify'
 ```
 
-Look for `sendBookingConfirmation`, `Sending via SMTP`, `TEMPLATE` / `TEXT`, and any `Failed` / `template failed` / `SMTP_HOST unset` / `FROM_EMAIL`.
+Look for `sendBookingConfirmation`, `Sending via SMTP`, `TEMPLATE` / `TEXT`, `{{1}}=`, and any `Failed` / `template failed` / `SMTP_HOST unset` / `FROM_EMAIL`.
 
 Minimal Meta Graph smoke (replace TOKEN / PHONE_ID / TO_DIGITS; use a template outside 24h):
 
@@ -95,8 +110,12 @@ Minimal Meta Graph smoke (replace TOKEN / PHONE_ID / TO_DIGITS; use a template o
 curl -sS -X POST "https://graph.facebook.com/v21.0/$WHATSAPP_PHONE_ID/messages" \
   -H "Authorization: Bearer $WHATSAPP_TOKEN" \
   -H "Content-Type: application/json" \
-  -d "{\"messaging_product\":\"whatsapp\",\"to\":\"$TO_DIGITS\",\"type\":\"template\",\"template\":{\"name\":\"$WHATSAPP_TEMPLATE_NAME\",\"language\":{\"code\":\"${WHATSAPP_TEMPLATE_LANG:-en}\"},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Test subject\"},{\"type\":\"text\",\"text\":\"Test body\"}]}]}}"
+  -d "{\"messaging_product\":\"whatsapp\",\"to\":\"$TO_DIGITS\",\"type\":\"template\",\"template\":{\"name\":\"$WHATSAPP_TEMPLATE_NAME\",\"language\":{\"code\":\"${WHATSAPP_TEMPLATE_LANG:-en}\"},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Sat 6 Dec 2025, 07:30\"},{\"type\":\"text\",\"text\":\"P1: Alice · P2: Bob · P3: Open · P4: Open\"}]}]}}"
 ```
+
+#### Not in this PR — daily 6pm group tee-sheet screenshot
+
+A club WhatsApp **group** blast of a rendered sheet image at 18:00 would need separately: a cron/scheduler (host cron, Compose sidecar, or Cloud Scheduler) in club TZ; a headless/image render of the day grid (Playwright/Puppeteer or server-side canvas/PNG); and a Meta **group** send path. Cloud API is built for 1:1 business messages — group posting via Graph is limited/unsupported for typical WABA setups; `wa.me` is invite/deep-link only, not a bot send API. Practical options: approved media/template to each opted-in member, or a human/admin phone with an unofficial client (fragile / ToS risk). **Not implemented here.**
 
 Admin can clear any name. Reset a player under Admin → Accounts.
 
