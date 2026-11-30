@@ -130,90 +130,11 @@ export function TeeSheetGrid({
         <SendSheetBar dayId={dayId} />
       )}
 
-      {/* Mobile: card list — desktop keeps table */}
-      <div className="teesheet-cards md:hidden">
-        {slots.map((slot) => {
-          const startsAt =
-            typeof slot.startsAt === "string"
-              ? new Date(slot.startsAt)
-              : slot.startsAt;
-          const time = formatClubTime(startsAt);
-          const openSpots = Math.max(0, slot.capacity - slot.places.length);
-          const firstOpen = [1, 2, 3, 4].find(
-            (pos) => !slot.places.some((p) => p.position === pos),
-          );
-          return (
-            <article key={slot.id} className="teesheet-card">
-              <div className="teesheet-card-top">
-                <div>
-                  <p className="teesheet-card-time">{time}</p>
-                  <p className="teesheet-card-meta">
-                    {showTeeColumn ? `Tee ${slot.teeNumber}` : "Course"}
-                    {" · "}
-                    {openSpots} open
-                  </p>
-                </div>
-                {canBook && firstOpen ? (
-                  <EmptyCellBook
-                    dayId={dayId}
-                    slotId={slot.id}
-                    position={firstOpen}
-                    defaultName={defaultPlayerName ?? ""}
-                    dateLabel={dateLabel}
-                    timeLabel={time}
-                    teeLabel={showTeeColumn ? `Tee ${slot.teeNumber}` : undefined}
-                    compact
-                  />
-                ) : !canBook ? (
-                  <span className="text-sm text-emerald-950/50">View only</span>
-                ) : (
-                  <span className="text-sm font-semibold text-emerald-900">
-                    Full
-                  </span>
-                )}
-              </div>
-              <ul className="teesheet-card-players">
-                {[1, 2, 3, 4].map((pos) => {
-                  const place = slot.places.find((p) => p.position === pos);
-                  return (
-                    <li key={pos}>
-                      <span className="text-emerald-900/50">P{pos}</span>{" "}
-                      {place ? (
-                        <>
-                          {place.playerName}
-                          {isAdmin ? (
-                            <>
-                              {" "}
-                              <ClearButton placeId={place.id} />
-                            </>
-                          ) : null}
-                        </>
-                      ) : canBook ? (
-                        <EmptyCellBook
-                          dayId={dayId}
-                          slotId={slot.id}
-                          position={pos}
-                          defaultName={defaultPlayerName ?? ""}
-                          dateLabel={dateLabel}
-                          timeLabel={time}
-                          teeLabel={
-                            showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
-                          }
-                          inline
-                        />
-                      ) : (
-                        <span className="teesheet-empty">Open</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </article>
-          );
-        })}
-      </div>
-
-      <div className="teesheet-wrap hidden md:block">
+      {/* Yellow TIME/TEE/Player table on all sizes; phones scroll horizontally. */}
+      <p className="teesheet-scroll-hint md:hidden">
+        Swipe sideways to see all player columns.
+      </p>
+      <div className="teesheet-wrap">
         <table className="teesheet-table">
           <thead>
             <tr>
@@ -233,42 +154,42 @@ export function TeeSheetGrid({
                   : slot.startsAt;
               const time = formatClubTime(startsAt);
               return (
-              <tr key={slot.id}>
-                <td className="teesheet-time">{time}</td>
-                {showTeeColumn && (
-                  <td className="teesheet-tee">{slot.teeNumber}</td>
-                )}
-                {Array.from({ length: 4 }, (_, i) => {
-                  const pos = i + 1;
-                  const place = slot.places.find((p) => p.position === pos);
-                  return (
-                    <td key={pos} className="teesheet-cell">
-                      {place ? (
-                        <FilledCell
-                          name={place.playerName}
-                          placeId={place.id}
-                          isAdmin={isAdmin}
-                        />
-                      ) : canBook ? (
-                        <EmptyCellBook
-                          dayId={dayId}
-                          slotId={slot.id}
-                          position={pos}
-                          defaultName={defaultPlayerName ?? ""}
-                          dateLabel={dateLabel}
-                          timeLabel={time}
-                          teeLabel={
-                            showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
-                          }
-                        />
-                      ) : (
-                        <span className="teesheet-empty">—</span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            );
+                <tr key={slot.id}>
+                  <td className="teesheet-time">{time}</td>
+                  {showTeeColumn && (
+                    <td className="teesheet-tee">{slot.teeNumber}</td>
+                  )}
+                  {Array.from({ length: 4 }, (_, i) => {
+                    const pos = i + 1;
+                    const place = slot.places.find((p) => p.position === pos);
+                    return (
+                      <td key={pos} className="teesheet-cell">
+                        {place ? (
+                          <FilledCell
+                            name={place.playerName}
+                            placeId={place.id}
+                            isAdmin={isAdmin}
+                          />
+                        ) : canBook ? (
+                          <EmptyCellBook
+                            dayId={dayId}
+                            slotId={slot.id}
+                            position={pos}
+                            defaultName={defaultPlayerName ?? ""}
+                            dateLabel={dateLabel}
+                            timeLabel={time}
+                            teeLabel={
+                              showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
+                            }
+                          />
+                        ) : (
+                          <span className="teesheet-empty">—</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
             })}
           </tbody>
         </table>
@@ -364,8 +285,6 @@ function EmptyCellBook({
   dateLabel,
   timeLabel,
   teeLabel,
-  compact,
-  inline,
 }: {
   dayId: string;
   slotId: string;
@@ -374,10 +293,6 @@ function EmptyCellBook({
   dateLabel?: string;
   timeLabel?: string;
   teeLabel?: string;
-  /** Large Book button for card header */
-  compact?: boolean;
-  /** Inline “Book” text for a seat row */
-  inline?: boolean;
 }) {
   // Hooks must run unconditionally (no early returns above this block).
   const [open, setOpen] = useState(false);
@@ -406,21 +321,10 @@ function EmptyCellBook({
       : null;
 
   if (!open) {
-    if (inline) {
-      return (
-        <button
-          type="button"
-          className="teesheet-book-inline"
-          onClick={() => setOpen(true)}
-        >
-          Book
-        </button>
-      );
-    }
     return (
       <button
         type="button"
-        className={compact ? "btn tap-target teesheet-card-book" : "teesheet-book"}
+        className="teesheet-book"
         onClick={() => setOpen(true)}
       >
         Book
@@ -429,7 +333,7 @@ function EmptyCellBook({
   }
 
   return (
-    <div className={`teesheet-book-form ${compact || inline ? "teesheet-book-form-wide" : ""}`}>
+    <div className="teesheet-book-form">
       {!booked ? (
         <form action={bookAction}>
           <input type="hidden" name="slotId" value={slotId} />

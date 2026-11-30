@@ -213,11 +213,18 @@ label {
   border: 1px solid #c9a80e;
 }
 
+.teesheet-scroll-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: rgb(16 36 24 / 0.55);
+}
+
 .teesheet-wrap {
   overflow-x: auto;
   border: 1px solid #c9a80e;
   background: #fffef5;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
 }
 
 .teesheet-table {
@@ -230,16 +237,52 @@ label {
 .teesheet-table th {
   background: #f5d547;
   border: 1px solid #c9a80e;
-  padding: 0.45rem 0.5rem;
+  padding: 0.55rem 0.6rem;
   text-align: left;
   font-weight: 700;
   text-transform: none;
+  white-space: nowrap;
 }
 
 .teesheet-table td {
   border: 1px solid #d6c56a;
-  padding: 0.35rem 0.45rem;
+  padding: 0.45rem 0.5rem;
   vertical-align: middle;
+  min-width: 7.5rem;
+}
+
+.teesheet-table td.teesheet-time,
+.teesheet-table td.teesheet-tee {
+  min-width: 4.5rem;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.teesheet-table td.teesheet-tee {
+  left: 4.5rem;
+}
+
+/* Phone: same yellow table, larger taps, horizontal scroll */
+@media (max-width: 767px) {
+  .teesheet-table {
+    min-width: 720px;
+    font-size: 0.95rem;
+  }
+
+  .teesheet-table th,
+  .teesheet-table td {
+    padding: 0.55rem 0.55rem;
+  }
+
+  .teesheet-table td {
+    min-width: 8.25rem;
+  }
+
+  .teesheet-book {
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
 }
 
 .teesheet-time,
@@ -275,27 +318,9 @@ label {
   background: #fff3b0;
 }
 
-.teesheet-book-inline {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.5rem;
-  border: none;
-  background: transparent;
-  color: var(--fairway);
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .teesheet-book-form {
   display: grid;
   gap: 0.5rem;
-}
-
-.teesheet-book-form-wide {
-  width: 100%;
-  margin-top: 0.35rem;
 }
 
 .teesheet-book-form input {
@@ -315,61 +340,3 @@ label {
   min-width: 44px;
 }
 
-/* Mobile tee-sheet cards */
-.teesheet-cards {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.teesheet-card {
-  border: 1px solid rgb(16 36 24 / 0.12);
-  border-radius: 0.85rem;
-  background: #fffef8;
-  padding: 0.85rem 1rem;
-  box-shadow: 0 1px 0 rgb(16 36 24 / 0.04);
-}
-
-.teesheet-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.teesheet-card-time {
-  font-display: revert;
-  font-family: var(--font-display), Fraunces, Georgia, serif;
-  font-size: 1.35rem;
-  font-weight: 700;
-  color: #0a3d2e;
-  margin: 0;
-}
-
-.teesheet-card-meta {
-  margin: 0.15rem 0 0;
-  font-size: 0.85rem;
-  color: rgb(16 36 24 / 0.65);
-}
-
-.teesheet-card-book {
-  flex-shrink: 0;
-}
-
-.teesheet-card-players {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.95rem;
-}
-
-.teesheet-card-players li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0.25rem 0;
-  border-top: 1px solid rgb(16 36 24 / 0.06);
-}
