@@ -24,7 +24,8 @@ async function notifyPlayerSheet(
   dayId: string,
   auditAction: string,
 ) {
-  const summary = await buildDaySheetSummary(dayId);
+  // Pass forUserId so the message highlights their fourball with all names.
+  const summary = await buildDaySheetSummary(dayId, { forUserId: userId });
   if (!summary) {
     return { ok: false as const, error: "Tee sheet not found." };
   }
