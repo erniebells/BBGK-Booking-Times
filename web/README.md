@@ -115,8 +115,8 @@ curl -sS -X POST "https://graph.facebook.com/v21.0/$WHATSAPP_PHONE_ID/messages" 
 
 ### Mobile PWA
 
-- **Mobile-first** UI: ≥48px tap targets, single column, sticky bottom nav (**Book | My Bookings | Logout**).
-- Tee sheet: **cards** on small screens (Time, tee/course, spots, Book); desktop keeps the yellow table.
+- **Mobile-first** UI: ≥48px tap targets, sticky bottom nav (**Book | My Bookings | Logout**).
+- Tee sheet: **yellow TIME / TEE / Player 1–4 table** on laptop and phone (same look). Phones swipe sideways; Book cells stay ≥48px.
 - **manifest** `/manifest.webmanifest` — name `BBGK Bookings`, short `BBGK`, standalone, theme/bg `#0a3d2e`, icons 192/512 maskable.
 - **Service worker** `/sw.js` — offline shell + `/offline.html` (“You are offline”).
 - **Install banner** — `beforeinstallprompt` + iOS Add to Home Screen hint.
@@ -137,14 +137,13 @@ https://bookings.boggomsgolf.co.za
 4. Chrome → Install app / “Add to Home Screen” appears (banner or ⋮ menu).
 5. Lighthouse → Progressive Web App → Installable should pass when HTTPS + manifest + SW + icons are present.
 
-**Manual test steps (phone ~390px)**
+**Test on phone (same LAN as Tower / Docker host)**
 
-1. Open `/login` — large fields, Sign in ≥48px.
-2. Sign in → bottom nav Book / My Bookings / Logout.
-3. Book → tee sheet cards (not horizontal table scroll).
-4. After book → Share booking on WhatsApp.
-5. `/share` → QR, copy link, Share via WhatsApp.
-6. Install banner / Add to Home Screen; reopen as standalone.
+1. On the PC, `docker compose up -d` in `web/` (host port **3025**).
+2. Set `AUTH_URL` in `web/.env` to the LAN URL you will open, e.g. `AUTH_URL=http://192.168.0.120:3025`, then `docker compose up -d --force-recreate` (must match the browser host).
+3. On the phone (same Wi‑Fi): open `http://<pc-lan-ip>:3025` — login, Book → yellow tee table (swipe for Player columns), My Bookings, Logout.
+4. After book → Share booking on WhatsApp; `/share` → QR + invite link.
+5. Install banner / Add to Home Screen; reopen as standalone.
 
 #### Not in this PR — daily 6pm group tee-sheet screenshot
 
