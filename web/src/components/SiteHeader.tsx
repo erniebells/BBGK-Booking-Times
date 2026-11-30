@@ -8,37 +8,61 @@ export async function SiteHeader() {
   const settings = await getClubSettings();
   const clubName = resolveClubDisplayName(settings.clubName);
   return (
-    <header className="border-b border-emerald-900/15 bg-[#f3f6f1]/90 backdrop-blur">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="font-display text-xl tracking-tight text-emerald-950">
+    <header className="site-header border-b border-emerald-900/15 bg-[#f3f6f1]/90 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <Link
+          href="/"
+          className="font-display text-lg tracking-tight text-emerald-950 sm:text-xl"
+        >
           {clubName}
         </Link>
-        <nav className="flex flex-wrap items-center gap-3 text-sm text-emerald-950/80">
+        {/* Desktop / tablet nav — mobile uses sticky bottom nav */}
+        <nav className="site-header-nav flex flex-wrap items-center gap-3 text-sm text-emerald-950/80">
           {session?.user ? (
             <>
-              <Link href="/days" className="hover:text-emerald-800">
+              <Link href="/days" className="tap-target-inline hover:text-emerald-800">
                 Tee sheets
               </Link>
+              <Link
+                href="/bookings"
+                className="tap-target-inline hover:text-emerald-800"
+              >
+                My bookings
+              </Link>
               {session.user.role === "ADMIN" && (
-                <Link href="/admin" className="hover:text-emerald-800">
+                <Link href="/admin" className="tap-target-inline hover:text-emerald-800">
                   Admin
                 </Link>
               )}
               {session.user.role !== "ADMIN" && (
-                <Link href="/account/details" className="hover:text-emerald-800">
+                <Link
+                  href="/account/details"
+                  className="tap-target-inline hover:text-emerald-800"
+                >
                   My Details
                 </Link>
               )}
-              <form action={logoutAction}>
-                <button type="submit" className="text-emerald-800 underline-offset-2 hover:underline">
+              <Link href="/share" className="tap-target-inline hover:text-emerald-800">
+                Share
+              </Link>
+              <form action={logoutAction} className="hidden sm:block">
+                <button
+                  type="submit"
+                  className="tap-target-inline text-emerald-800 underline-offset-2 hover:underline"
+                >
                   Sign out
                 </button>
               </form>
             </>
           ) : (
-            <Link href="/login" className="hover:text-emerald-800">
-              Sign in
-            </Link>
+            <>
+              <Link href="/share" className="tap-target-inline hover:text-emerald-800">
+                Share
+              </Link>
+              <Link href="/login" className="tap-target-inline hover:text-emerald-800">
+                Sign in
+              </Link>
+            </>
           )}
         </nav>
       </div>

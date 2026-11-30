@@ -64,7 +64,7 @@ export default async function DaysPage() {
               <li key={day.id}>
                 <Link
                   href={`/days/${day.id}`}
-                  className="block rounded-xl border border-emerald-900/10 bg-white/80 p-4 hover:border-emerald-700/40"
+                  className="block rounded-xl border border-emerald-900/10 bg-white/80 p-4 hover:border-emerald-700/40 min-h-[48px]"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-display text-xl text-emerald-950">

@@ -2,7 +2,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatClubDateTime } from "@/lib/slots";
+import { formatClubDate, formatClubTime } from "@/lib/slots";
+import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
+import { bookingShareMessage } from "@/lib/public-url";
+import { getClubSettings } from "@/lib/club";
 
 export default async function MyBookingsPage() {
   const session = await auth();
@@ -11,6 +14,7 @@ export default async function MyBookingsPage() {
     redirect("/account/details");
   }
 
+  const settings = await getClubSettings();
   const bookings = await prisma.booking.findMany({
     where: { ownerId: session.user.id, cancelledAt: null },
     orderBy: { createdAt: "desc" },
@@ -35,6 +39,22 @@ export default async function MyBookingsPage() {
         <ul className="grid gap-3">
           {bookings.map((b) => {
             const slot = b.places[0]?.slot;
+            const dateLabel = slot
+              ? formatClubDate(slot.day.date, settings.timezone)
+              : "—";
+            const timeLabel = slot
+              ? formatClubTime(slot.startsAt, settings.timezone)
+              : "—";
+            const teeLabel = slot ? `Tee ${slot.teeNumber}` : undefined;
+            const players = b.places
+              .map((p) => `P${p.position}: ${p.playerName}`)
+              .join(" · ");
+            const shareText = bookingShareMessage({
+              dateLabel,
+              timeLabel,
+              teeLabel,
+              players,
+            });
             return (
               <li
                 key={b.id}
@@ -44,21 +64,35 @@ export default async function MyBookingsPage() {
                   {slot?.day.title ?? "Tee time"}
                 </p>
                 <p className="text-sm text-emerald-950/70">
-                  {slot ? formatClubDateTime(slot.startsAt) : "—"}
-                  {slot ? ` · Tee ${slot.teeNumber}` : ""}
+                  {dateLabel}
+                  {slot ? `, ${timeLabel}` : ""}
+                  {teeLabel ? ` · ${teeLabel}` : ""}
                 </p>
                 <p className="mt-1 text-xs text-emerald-900/50">
                   Ref {b.reference}
                 </p>
-                <p className="mt-2 text-sm">
-                  {b.places.map((p) => `P${p.position}: ${p.playerName}`).join(" · ")}
-                </p>
+                <p className="mt-2 text-sm">{players}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {slot ? (
+                    <Link
+                      href={`/days/${slot.dayId}`}
+                      className="btn btn-secondary tap-target"
+                    >
+                      Open sheet
+                    </Link>
+                  ) : null}
+                  <ShareWhatsAppButton
+                    text={shareText}
+                    label="Share booking on WhatsApp"
+                    className="btn tap-target"
+                  />
+                </div>
               </li>
             );
           })}
         </ul>
       )}
-      <Link href="/days" className="text-sm text-emerald-800 underline">
+      <Link href="/days" className="btn tap-target w-full sm:w-auto">
         Browse tee sheets
       </Link>
     </div>

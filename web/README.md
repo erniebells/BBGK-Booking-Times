@@ -113,6 +113,39 @@ curl -sS -X POST "https://graph.facebook.com/v21.0/$WHATSAPP_PHONE_ID/messages" 
   -d "{\"messaging_product\":\"whatsapp\",\"to\":\"$TO_DIGITS\",\"type\":\"template\",\"template\":{\"name\":\"$WHATSAPP_TEMPLATE_NAME\",\"language\":{\"code\":\"${WHATSAPP_TEMPLATE_LANG:-en}\"},\"components\":[{\"type\":\"body\",\"parameters\":[{\"type\":\"text\",\"text\":\"Sat 6 Dec 2025, 07:30\"},{\"type\":\"text\",\"text\":\"P1: Alice · P2: Bob · P3: Open · P4: Open\"}]}]}}"
 ```
 
+### Mobile PWA
+
+- **Mobile-first** UI: ≥48px tap targets, single column, sticky bottom nav (**Book | My Bookings | Logout**).
+- Tee sheet: **cards** on small screens (Time, tee/course, spots, Book); desktop keeps the yellow table.
+- **manifest** `/manifest.webmanifest` — name `BBGK Bookings`, short `BBGK`, standalone, theme/bg `#0a3d2e`, icons 192/512 maskable.
+- **Service worker** `/sw.js` — offline shell + `/offline.html` (“You are offline”).
+- **Install banner** — `beforeinstallprompt` + iOS Add to Home Screen hint.
+- **`/share`** — QR + link + Share via WhatsApp (`wa.me` text with `https://bookings.boggomsgolf.co.za`). After booking, **Share booking on WhatsApp**.
+
+Exact member invite message:
+
+```text
+Book your Boggomsbaai Golf Club tee time online:
+https://bookings.boggomsgolf.co.za
+```
+
+**Lighthouse / installable checklist**
+
+1. Serve over HTTPS (or localhost).
+2. Open DevTools → Application → Manifest (name, icons, `display: standalone`, `start_url: /`).
+3. Service worker registered (`/sw.js`); go offline → “You are offline”.
+4. Chrome → Install app / “Add to Home Screen” appears (banner or ⋮ menu).
+5. Lighthouse → Progressive Web App → Installable should pass when HTTPS + manifest + SW + icons are present.
+
+**Manual test steps (phone ~390px)**
+
+1. Open `/login` — large fields, Sign in ≥48px.
+2. Sign in → bottom nav Book / My Bookings / Logout.
+3. Book → tee sheet cards (not horizontal table scroll).
+4. After book → Share booking on WhatsApp.
+5. `/share` → QR, copy link, Share via WhatsApp.
+6. Install banner / Add to Home Screen; reopen as standalone.
+
 #### Not in this PR — daily 6pm group tee-sheet screenshot
 
 A club WhatsApp **group** blast of a rendered sheet image at 18:00 would need separately: a cron/scheduler (host cron, Compose sidecar, or Cloud Scheduler) in club TZ; a headless/image render of the day grid (Playwright/Puppeteer or server-side canvas/PNG); and a Meta **group** send path. Cloud API is built for 1:1 business messages — group posting via Graph is limited/unsupported for typical WABA setups; `wa.me` is invite/deep-link only, not a bot send API. Practical options: approved media/template to each opted-in member, or a human/admin phone with an unofficial client (fragile / ToS risk). **Not implemented here.**

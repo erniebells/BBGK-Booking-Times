@@ -73,7 +73,7 @@ export default async function LoginPage({
           <input type="checkbox" name="rememberMe" className="w-auto" />
           Remember me (30 days)
         </label>
-        <button type="submit" className="btn">
+        <button type="submit" className="btn tap-target w-full">
           Sign in
         </button>
       </ActionForm>

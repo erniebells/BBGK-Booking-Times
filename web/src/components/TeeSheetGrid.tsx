@@ -7,6 +7,8 @@ import {
   finishBookingNotify,
 } from "@/actions/booking";
 import { FormMessage } from "@/components/ActionForm";
+import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
+import { bookingShareMessage } from "@/lib/public-url";
 import { formatClubTime } from "@/lib/slots";
 
 const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
@@ -128,7 +130,90 @@ export function TeeSheetGrid({
         <SendSheetBar dayId={dayId} />
       )}
 
-      <div className="teesheet-wrap">
+      {/* Mobile: card list — desktop keeps table */}
+      <div className="teesheet-cards md:hidden">
+        {slots.map((slot) => {
+          const startsAt =
+            typeof slot.startsAt === "string"
+              ? new Date(slot.startsAt)
+              : slot.startsAt;
+          const time = formatClubTime(startsAt);
+          const openSpots = Math.max(0, slot.capacity - slot.places.length);
+          const firstOpen = [1, 2, 3, 4].find(
+            (pos) => !slot.places.some((p) => p.position === pos),
+          );
+          return (
+            <article key={slot.id} className="teesheet-card">
+              <div className="teesheet-card-top">
+                <div>
+                  <p className="teesheet-card-time">{time}</p>
+                  <p className="teesheet-card-meta">
+                    {showTeeColumn ? `Tee ${slot.teeNumber}` : "Course"}
+                    {" · "}
+                    {openSpots} open
+                  </p>
+                </div>
+                {canBook && firstOpen ? (
+                  <EmptyCellBook
+                    dayId={dayId}
+                    slotId={slot.id}
+                    position={firstOpen}
+                    defaultName={defaultPlayerName ?? ""}
+                    dateLabel={dateLabel}
+                    timeLabel={time}
+                    teeLabel={showTeeColumn ? `Tee ${slot.teeNumber}` : undefined}
+                    compact
+                  />
+                ) : !canBook ? (
+                  <span className="text-sm text-emerald-950/50">View only</span>
+                ) : (
+                  <span className="text-sm font-semibold text-emerald-900">
+                    Full
+                  </span>
+                )}
+              </div>
+              <ul className="teesheet-card-players">
+                {[1, 2, 3, 4].map((pos) => {
+                  const place = slot.places.find((p) => p.position === pos);
+                  return (
+                    <li key={pos}>
+                      <span className="text-emerald-900/50">P{pos}</span>{" "}
+                      {place ? (
+                        <>
+                          {place.playerName}
+                          {isAdmin ? (
+                            <>
+                              {" "}
+                              <ClearButton placeId={place.id} />
+                            </>
+                          ) : null}
+                        </>
+                      ) : canBook ? (
+                        <EmptyCellBook
+                          dayId={dayId}
+                          slotId={slot.id}
+                          position={pos}
+                          defaultName={defaultPlayerName ?? ""}
+                          dateLabel={dateLabel}
+                          timeLabel={time}
+                          teeLabel={
+                            showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
+                          }
+                          inline
+                        />
+                      ) : (
+                        <span className="teesheet-empty">Open</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </article>
+          );
+        })}
+      </div>
+
+      <div className="teesheet-wrap hidden md:block">
         <table className="teesheet-table">
           <thead>
             <tr>
@@ -141,15 +226,15 @@ export function TeeSheetGrid({
             </tr>
           </thead>
           <tbody>
-            {slots.map((slot) => (
+            {slots.map((slot) => {
+              const startsAt =
+                typeof slot.startsAt === "string"
+                  ? new Date(slot.startsAt)
+                  : slot.startsAt;
+              const time = formatClubTime(startsAt);
+              return (
               <tr key={slot.id}>
-                <td className="teesheet-time">
-                  {formatClubTime(
-                    typeof slot.startsAt === "string"
-                      ? new Date(slot.startsAt)
-                      : slot.startsAt,
-                  )}
-                </td>
+                <td className="teesheet-time">{time}</td>
                 {showTeeColumn && (
                   <td className="teesheet-tee">{slot.teeNumber}</td>
                 )}
@@ -170,6 +255,11 @@ export function TeeSheetGrid({
                           slotId={slot.id}
                           position={pos}
                           defaultName={defaultPlayerName ?? ""}
+                          dateLabel={dateLabel}
+                          timeLabel={time}
+                          teeLabel={
+                            showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
+                          }
                         />
                       ) : (
                         <span className="teesheet-empty">—</span>
@@ -178,7 +268,8 @@ export function TeeSheetGrid({
                   );
                 })}
               </tr>
-            ))}
+            );
+            })}
           </tbody>
         </table>
       </div>
@@ -270,11 +361,23 @@ function EmptyCellBook({
   slotId,
   position,
   defaultName,
+  dateLabel,
+  timeLabel,
+  teeLabel,
+  compact,
+  inline,
 }: {
   dayId: string;
   slotId: string;
   position: number;
   defaultName: string;
+  dateLabel?: string;
+  timeLabel?: string;
+  teeLabel?: string;
+  /** Large Book button for card header */
+  compact?: boolean;
+  /** Inline “Book” text for a seat row */
+  inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [bookState, bookAction, booking] = useActionState(bookPlayerCell, null);
@@ -283,11 +386,28 @@ function EmptyCellBook({
     null,
   );
 
+  useEffect(() => {
+    if (bookState?.ok && bookState.message) {
+      rememberNotifyFlash(bookState.message);
+    }
+  }, [bookState]);
+
   if (!open) {
+    if (inline) {
+      return (
+        <button
+          type="button"
+          className="teesheet-book-inline"
+          onClick={() => setOpen(true)}
+        >
+          Book
+        </button>
+      );
+    }
     return (
       <button
         type="button"
-        className="teesheet-book"
+        className={compact ? "btn tap-target teesheet-card-book" : "teesheet-book"}
         onClick={() => setOpen(true)}
       >
         Book
@@ -297,15 +417,18 @@ function EmptyCellBook({
 
   const booked = Boolean(bookState && bookState.ok);
   const finished = Boolean(finishState && finishState.ok);
-
-  useEffect(() => {
-    if (bookState?.ok && bookState.message) {
-      rememberNotifyFlash(bookState.message);
-    }
-  }, [bookState]);
+  const shareText =
+    booked && dateLabel && timeLabel
+      ? bookingShareMessage({
+          dateLabel,
+          timeLabel,
+          teeLabel,
+          players: `Player ${position} booked`,
+        })
+      : null;
 
   return (
-    <div className="teesheet-book-form">
+    <div className={`teesheet-book-form ${compact || inline ? "teesheet-book-form-wide" : ""}`}>
       {!booked ? (
         <form action={bookAction}>
           <input type="hidden" name="slotId" value={slotId} />
@@ -318,13 +441,13 @@ function EmptyCellBook({
             required
             aria-label={`Player ${position} name`}
           />
-          <div className="flex gap-1">
-            <button type="submit" className="btn" disabled={booking}>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="btn tap-target" disabled={booking}>
               {booking ? "…" : "OK"}
             </button>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary tap-target"
               onClick={() => setOpen(false)}
             >
               Cancel
@@ -332,23 +455,30 @@ function EmptyCellBook({
           </div>
         </form>
       ) : (
-        <div className="grid gap-1">
+        <div className="grid gap-2">
           <FormMessage result={bookState} />
           <FormMessage result={finishState} />
+          {shareText ? (
+            <ShareWhatsAppButton
+              text={shareText}
+              label="Share booking on WhatsApp"
+              className="btn tap-target w-full"
+            />
+          ) : null}
           <p className="text-xs text-emerald-950/70">
             Notify status is also kept above the sheet (Finished bar).
           </p>
           {!finished ? (
             <form action={finishAction}>
               <input type="hidden" name="dayId" value={dayId} />
-              <button type="submit" className="btn" disabled={finishing}>
+              <button type="submit" className="btn tap-target" disabled={finishing}>
                 {finishing ? "Sending…" : "Finished"}
               </button>
             </form>
           ) : null}
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary tap-target"
             onClick={() => window.location.reload()}
           >
             Refresh sheet
