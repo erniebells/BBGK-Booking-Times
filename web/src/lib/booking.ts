@@ -81,7 +81,6 @@ export async function bookEmptyPlace(params: {
     throw new BookingError("Invalid player position.");
   }
 
-  const settings = await getClubSettings();
   const now = new Date();
 
   return prisma
@@ -91,20 +90,12 @@ export async function bookEmptyPlace(params: {
         include: { day: true },
       });
       if (!slot) throw new BookingError("Tee time not found.");
+      // Published = bookable now (no lead-time window). Closed/cancelled/draft stay blocked.
       if (slot.day.status !== PlayingDayStatus.PUBLISHED && !params.asAdmin) {
         throw new BookingError("This playing day is not open for booking.");
       }
       if (slot.startsAt.getTime() <= now.getTime() && !params.asAdmin) {
         throw new BookingError("That tee time has already started.");
-      }
-      if (!params.asAdmin) {
-        const windowMs = settings.bookingWindowDays * 24 * 60 * 60 * 1000;
-        const opensAt = new Date(slot.startsAt.getTime() - windowMs);
-        if (now < opensAt) {
-          throw new BookingError(
-            `Booking opens ${settings.bookingWindowDays} days before the tee time.`,
-          );
-        }
       }
 
       const taken = await tx.bookingPlace.findFirst({

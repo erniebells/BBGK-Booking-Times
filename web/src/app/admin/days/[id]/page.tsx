@@ -63,10 +63,13 @@ export default async function AdminDayPage({
             jpegModel={jpegModel}
           />
           {day.status === "DRAFT" && (
-            <form action={publish}>
+            <form action={publish} className="flex flex-col items-end gap-1">
               <button className="btn" type="submit">
                 Publish
               </button>
+              <p className="max-w-[14rem] text-right text-xs text-emerald-900/60">
+                Opens booking immediately for members.
+              </p>
             </form>
           )}
         </div>
