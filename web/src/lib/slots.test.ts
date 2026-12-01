@@ -53,15 +53,16 @@ describe("parseClubDateInput / formatClubDate", () => {
 });
 
 describe("generateDefaultShotgunSlots", () => {
-  it("uses 3 slots on Tee 1 and 2 on Tees 2–9, ordered tee then time", () => {
+  it("uses 3 on Tee 1, 1 on Tees 6 & 9, 2 on other tees, ordered tee then time", () => {
     const slots = generateDefaultShotgunSlots("10:30");
-    expect(slots).toHaveLength(19);
+    expect(slots).toHaveLength(17);
     expect(slots.filter((s) => s.teeNumber === 1)).toHaveLength(3);
-    for (let tee = 2; tee <= 9; tee++) {
+    expect(slots.filter((s) => s.teeNumber === 6)).toHaveLength(1);
+    expect(slots.filter((s) => s.teeNumber === 9)).toHaveLength(1);
+    for (const tee of [2, 3, 4, 5, 7, 8]) {
       expect(slots.filter((s) => s.teeNumber === tee)).toHaveLength(2);
     }
     expect(slots.filter((s) => s.startTime === "10:30")).toHaveLength(9);
-    // Exact row order: Tee 1 ×3, then each of Tees 2–9 ×2 (start, +10).
     expect(slots.map((s) => `Tee ${s.teeNumber} ${s.startTime}`)).toEqual([
       "Tee 1 10:30",
       "Tee 1 10:40",
@@ -75,13 +76,11 @@ describe("generateDefaultShotgunSlots", () => {
       "Tee 5 10:30",
       "Tee 5 10:40",
       "Tee 6 10:30",
-      "Tee 6 10:40",
       "Tee 7 10:30",
       "Tee 7 10:40",
       "Tee 8 10:30",
       "Tee 8 10:40",
       "Tee 9 10:30",
-      "Tee 9 10:40",
     ]);
   });
 });

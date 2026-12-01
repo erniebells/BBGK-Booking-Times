@@ -161,7 +161,8 @@ export function NewPlayingDayForm({
             </label>
             <p className="text-sm text-emerald-950/70">
               Shotgun builds automatically: <strong>3 slots on Tee 1</strong>{" "}
-              (start, +10, +20) and <strong>2 slots on Tees 2–9</strong> (start,
+              (start, +10, +20), <strong>1 slot on Tees 6 and 9</strong> (start
+              only), and <strong>2 slots on Tees 2–5 and 7–8</strong> (start,
               +10). No per-tee counts to enter.
             </p>
           </div>

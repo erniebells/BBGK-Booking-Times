@@ -191,14 +191,21 @@ export interface ShotgunSlotSpec {
 /**
  * Classic shotgun from one shared start time:
  * - Tee 1: 3 slots (start, +10, +20)
- * - Tees 2–9: 2 slots each (start, +10)
+ * - Tees 6 and 9: 1 slot each (start only)
+ * - Tees 2–5 and 7–8: 2 slots each (start, +10)
  * Rows ordered by tee, then time (Tee 1's three times, then Tee 2, …).
  */
+export function shotgunWavesForTee(teeNumber: number): number {
+  if (teeNumber === 1) return 3;
+  if (teeNumber === 6 || teeNumber === 9) return 1;
+  return 2;
+}
+
 export function generateDefaultShotgunSlots(startTime: string): ShotgunSlotSpec[] {
   const start = parseTimeToMinutes(startTime);
   const slots: ShotgunSlotSpec[] = [];
   for (let tee = 1; tee <= 9; tee++) {
-    const waves = tee === 1 ? 3 : 2;
+    const waves = shotgunWavesForTee(tee);
     for (let wave = 0; wave < waves; wave++) {
       slots.push({
         teeNumber: tee,

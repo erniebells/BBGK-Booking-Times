@@ -15,6 +15,11 @@ until npx prisma migrate deploy; do
 done
 echo "Migrations applied."
 
+# Idempotent: collapse surplus Tee 6 / Tee 9 shotgun slots (moves bookings when possible).
+echo "Repairing shotgun Tee 6 / Tee 9 single-slot layout..."
+npx tsx prisma/repair-shotgun-t6-t9.ts
+echo "Shotgun tee repair complete."
+
 # Optional one-shot seed (demo admin/member + published day). Safe to re-run (upserts).
 # Enable with RUN_SEED=true in compose/environment. Prefer: docker compose exec app npm run db:seed
 if [ "${RUN_SEED:-}" = "true" ]; then
