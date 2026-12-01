@@ -135,21 +135,6 @@ export async function bookEmptyPlace(params: {
         );
       }
 
-      // Same account already has a place on a *different* tee time today
-      // (still allow filling multiple cells in the same fourball).
-      const sameUserOtherSlot = await tx.bookingPlace.findFirst({
-        where: {
-          slot: { dayId: slot.dayId, NOT: { id: slot.id } },
-          booking: { cancelledAt: null, ownerId: params.ownerId },
-        },
-        select: { id: true },
-      });
-      if (sameUserOtherSlot) {
-        throw new BookingError(
-          "Already booked / double booking not allowed.",
-        );
-      }
-
       return tx.booking.create({
         data: {
           reference: bookingReference(),

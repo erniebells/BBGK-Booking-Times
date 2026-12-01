@@ -135,8 +135,8 @@ export function TeeSheetGrid({
       {duplicateNames.size > 0 ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
           Double booking: the same player name appears more than once on this
-          sheet (highlighted in red). New bookings with a duplicate name or the
-          same account are blocked.
+          sheet (highlighted in red). New bookings with a duplicate name are
+          blocked.
         </p>
       ) : null}
 
