@@ -71,7 +71,7 @@ Unset providers → message logged to the app console (dev-friendly). Set in `we
 | Channel | Env vars |
 |---------|----------|
 | **SMTP email** | `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASS`, **`FROM_EMAIL` (required)** |
-| **Meta WhatsApp** | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, plus **`WHATSAPP_TEMPLATE_NAME`** / `WHATSAPP_TEMPLATE_LANG` for outside-24h sends |
+| **Meta WhatsApp** | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, plus **`WHATSAPP_TEMPLATE_NAME`** / `WHATSAPP_TEMPLATE_LANG` for outside-24h sends (name must match an Active WABA template, e.g. `bbgk_booking`) |
 | **Twilio WhatsApp** | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_WHATSAPP_FROM` (e.g. `whatsapp:+14155238886`) |
 
 Meta free-form text only works inside the **24h** window; booking confirms almost always need an approved **template**. Numbers are sent as digits only (`2782…`, no `+` / `whatsapp:`). See `web/.env.example`.

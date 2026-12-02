@@ -55,6 +55,34 @@ function truncateParam(text: string, max = 900): string {
   return `${t.slice(0, max - 1)}…`;
 }
 
+/**
+ * Extra UI/log hint for common Meta Graph failures (no secrets).
+ * Wraps around the raw Graph body — does not replace it.
+ */
+export function metaWhatsAppErrorHint(graphBody: string): string {
+  // OAuthException code 200 + "API access blocked" / subcode 5258005:
+  // Meta-side app/account block — not a bad template name.
+  if (
+    /API access blocked/i.test(graphBody) ||
+    /5258005/.test(graphBody) ||
+    /"code"\s*:\s*200\b/.test(graphBody)
+  ) {
+    return (
+      " Meta blocked API access (OAuth code 200 / often subcode 5258005) — " +
+      "not a template-name mismatch. Check Business/identity verification, " +
+      "app Live vs Dev, System User token + WABA/phone asset access, " +
+      "and payment method. Regenerating the token alone often does not clear this."
+    );
+  }
+  if (/131047|130472|(#?\s*131047)|outside.*24|session/i.test(graphBody)) {
+    return (
+      " Free-form text only works within Meta's 24h window — " +
+      "set WHATSAPP_TEMPLATE_NAME (+ WHATSAPP_TEMPLATE_LANG) for business-initiated messages."
+    );
+  }
+  return "";
+}
+
 export async function sendSmtpEmail(params: {
   to: string;
   subject: string;
@@ -229,10 +257,11 @@ async function sendMetaWhatsAppTemplate(
   if (!res.ok) {
     console.error(`[notify:whatsapp:meta] template ${res.status} ${body}`);
     const short = body.length > 220 ? `${body.slice(0, 220)}…` : body;
+    const hint = metaWhatsAppErrorHint(body);
     return {
       channel: "whatsapp",
       mode: "error",
-      detail: `Meta WhatsApp template failed (${res.status}) for +${toDigits}: ${short}`,
+      detail: `Meta WhatsApp template failed (${res.status}) for +${toDigits}: ${short}.${hint}`,
     };
   }
   console.info(
@@ -280,11 +309,8 @@ async function sendMetaWhatsAppText(
   if (!res.ok) {
     console.error(`[notify:whatsapp:meta] text ${res.status} ${body}`);
     const short = body.length > 220 ? `${body.slice(0, 220)}…` : body;
-    const outsideWindow =
-      /131047|130472|(#?\s*131047)|outside.*24|session/i.test(body);
-    const hint = outsideWindow
-      ? " Free-form text only works within Meta's 24h window — set WHATSAPP_TEMPLATE_NAME (+ WHATSAPP_TEMPLATE_LANG) for business-initiated messages."
-      : "";
+    // Keep prior 24h hint; also surface Meta account/API blocks (5258005).
+    const hint = metaWhatsAppErrorHint(body);
     return {
       channel: "whatsapp",
       mode: "error",
