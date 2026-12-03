@@ -83,10 +83,18 @@ export function metaWhatsAppErrorHint(graphBody: string): string {
   return "";
 }
 
+export type EmailAttachment = {
+  filename: string;
+  content: Buffer | string;
+  contentType?: string;
+};
+
 export async function sendSmtpEmail(params: {
   to: string;
   subject: string;
   text: string;
+  /** Optional SMTP attachments (e.g. tee-sheet JPEG). */
+  attachments?: EmailAttachment[];
 }): Promise<NotifyResult> {
   const to = params.to.trim();
   if (!to) {
@@ -97,10 +105,11 @@ export async function sendSmtpEmail(params: {
     };
   }
 
+  const attachmentCount = params.attachments?.length ?? 0;
   const host = env("SMTP_HOST");
   if (!host) {
     console.info(
-      `[notify:email] SMTP_HOST unset — console only. To: ${to}\nSubject: ${params.subject}\n\n${params.text}`,
+      `[notify:email] SMTP_HOST unset — console only. To: ${to}\nSubject: ${params.subject}\nAttachments: ${attachmentCount}\n\n${params.text}`,
     );
     return {
       channel: "email",
@@ -137,7 +146,7 @@ export async function sendSmtpEmail(params: {
   }
 
   console.info(
-    `[notify:email] Sending via SMTP host=${host} port=${port} from=${from} user=${user} to=${to}`,
+    `[notify:email] Sending via SMTP host=${host} port=${port} from=${from} user=${user} to=${to} attachments=${attachmentCount}`,
   );
 
   try {
@@ -153,14 +162,22 @@ export async function sendSmtpEmail(params: {
       to,
       subject: params.subject,
       text: params.text,
+      attachments: params.attachments?.map((a) => ({
+        filename: a.filename,
+        content: a.content,
+        contentType: a.contentType,
+      })),
     });
     console.info(
-      `[notify:email] Sent to ${to} messageId=${info.messageId ?? "(none)"} response=${info.response ?? ""}`,
+      `[notify:email] Sent to ${to} messageId=${info.messageId ?? "(none)"} response=${info.response ?? ""} attachments=${attachmentCount}`,
     );
     return {
       channel: "email",
       mode: "sent",
-      detail: `Email sent to ${to}.`,
+      detail:
+        attachmentCount > 0
+          ? `Email sent to ${to} with ${attachmentCount} attachment(s).`
+          : `Email sent to ${to}.`,
     };
   } catch (e) {
     const err = e as {
@@ -482,16 +499,21 @@ export async function notifyEmailAndWhatsApp(params: {
   email?: string | null;
   whatsapp?: string | null;
   subject: string;
-  /** Full sheet for email. */
+  /** Free-form / WhatsApp fallback body (also email default). */
   text: string;
+  /** Email-only body override (thanks + time + JPEG note). */
+  emailText?: string;
   templateBody?: WhatsAppTemplateBody | null;
+  /** Email-only attachments (WhatsApp Meta stays text/template). */
+  emailAttachments?: EmailAttachment[];
 }): Promise<NotifyResult[]> {
   const results: NotifyResult[] = [];
   results.push(
     await sendSmtpEmail({
       to: params.email ?? "",
       subject: params.subject,
-      text: params.text,
+      text: params.emailText ?? params.text,
+      attachments: params.emailAttachments,
     }),
   );
   results.push(
@@ -507,17 +529,20 @@ export async function notifyEmailAndWhatsApp(params: {
 
 /**
  * Booking confirmation / Finished sheet notify entry point.
- * Email: full tee sheet. WhatsApp template: {{1}} date+time, {{2}} fourball.
+ * Email: thanks + booked time + full tee sheet (+ optional JPEG).
+ * WhatsApp template: {{1}} date+time, {{2}} fourball (Meta unchanged).
  */
 export async function sendBookingConfirmation(params: {
   email?: string | null;
   whatsapp?: string | null;
   subject: string;
   text: string;
+  emailText?: string;
   templateBody?: WhatsAppTemplateBody | null;
+  emailAttachments?: EmailAttachment[];
 }): Promise<NotifyResult[]> {
   console.info(
-    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"} {{1}}=${params.templateBody?.param1 ?? "(none)"}`,
+    `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"} {{1}}=${params.templateBody?.param1 ?? "(none)"} attachments=${params.emailAttachments?.length ?? 0}`,
   );
   return notifyEmailAndWhatsApp(params);
 }
