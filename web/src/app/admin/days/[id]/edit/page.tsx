@@ -30,6 +30,7 @@ export default async function EditPlayingDayPage({
       title={day.title}
       date={formatClubDateInput(day.date, settings.timezone)}
       formatLabel={formatLabel}
+      notes={day.notes ?? ""}
     />
   );
 }

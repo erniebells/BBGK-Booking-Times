@@ -10,11 +10,13 @@ export function EditPlayingDayForm({
   title,
   date,
   formatLabel,
+  notes,
 }: {
   dayId: string;
   title: string;
   date: string;
   formatLabel: string;
+  notes: string;
 }) {
   const [state, formAction, pending] = useActionState(
     updatePlayingDayDetails,
@@ -31,8 +33,8 @@ export function EditPlayingDayForm({
       </Link>
       <h1 className="font-display text-3xl text-emerald-950">Edit tee sheet</h1>
       <p className="text-sm text-emerald-950/70">
-        Change the date, sheet name, or format of play. Slots and bookings stay;
-        moving the date keeps the same tee times on the new day.
+        Change the date, sheet name, format of play, or notes. Slots and
+        bookings stay; moving the date keeps the same tee times on the new day.
       </p>
       <form action={formAction} className="card-stack">
         <FormMessage result={state} />
@@ -54,6 +56,10 @@ export function EditPlayingDayForm({
             maxLength={80}
             placeholder="e.g. Tee Times, Shotgun, Stableford"
           />
+        </label>
+        <label>
+          Notes
+          <textarea name="notes" rows={3} maxLength={2000} defaultValue={notes} />
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="btn" disabled={pending}>

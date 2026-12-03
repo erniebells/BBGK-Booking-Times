@@ -80,9 +80,10 @@ const editDaySchema = z.object({
   title: z.string().min(1).max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   formatLabel: z.string().min(1).max(80),
+  notes: z.string().max(2000).optional(),
 });
 
-/** Edit playing-day date, name, and format-of-play label (keeps slots/bookings). */
+/** Edit playing-day date, name, format of play, and notes (keeps slots/bookings). */
 export async function updatePlayingDayDetails(
   _prev: ActionResult | null,
   formData: FormData,
@@ -93,11 +94,12 @@ export async function updatePlayingDayDetails(
     title: formData.get("title"),
     date: formData.get("date"),
     formatLabel: formData.get("formatLabel"),
+    notes: formData.get("notes") || undefined,
   });
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Invalid details — check date, name, and format of play.",
+      error: "Invalid details — check date, name, format of play, and notes.",
     };
   }
 
@@ -115,6 +117,7 @@ export async function updatePlayingDayDetails(
   const dateChanged = prevDateKey !== parsed.data.date;
   const title = parsed.data.title.trim();
   const formatLabel = parsed.data.formatLabel.trim();
+  const notes = parsed.data.notes?.trim() || null;
 
   await prisma.$transaction(async (tx) => {
     await tx.playingDay.update({
@@ -123,6 +126,7 @@ export async function updatePlayingDayDetails(
         title,
         date: nextDate,
         formatLabel,
+        notes,
       },
     });
     if (dateChanged) {
@@ -151,6 +155,7 @@ export async function updatePlayingDayDetails(
       title,
       date: parsed.data.date,
       formatLabel,
+      notes,
       dateChanged,
       slotsShifted: dateChanged ? day.slots.length : 0,
     },
