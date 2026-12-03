@@ -47,8 +47,8 @@ export default async function HomePage() {
         <p className="text-emerald-950/75">
           Use the shared club password first (view only). Complete My Details
           with your SA ID — your password becomes the last four digits. Then
-          click empty Player cells on published sheets. Existing names cannot be
-          changed by players.
+          click empty Player cells on published sheets — booking is open as soon
+          as a sheet is published. Existing names cannot be changed by players.
         </p>
       </section>
     </div>
