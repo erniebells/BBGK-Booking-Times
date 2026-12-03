@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   OPEN_SEAT,
+  buildBookingThanksEmailText,
   formatFourballLine,
   formatWhatsAppDateTimeParam,
   formatWhatsAppFourballParam,
@@ -82,5 +83,30 @@ describe("formatFourballLine", () => {
         names: ["Dan", "Eve", "Open", "Open"],
       }),
     ).toBe("07:30 Tee 4 — P1: Dan · P2: Eve · P3: Open · P4: Open");
+  });
+});
+
+describe("buildBookingThanksEmailText", () => {
+  it("thanks the booker, includes tee time, notes JPEG attach", () => {
+    const body = buildBookingThanksEmailText({
+      playerName: "Ernest",
+      bookedTimeLabel: "Sat 6 Dec 2025, 07:30",
+      sheetText: "FULL SHEET",
+      jpegAttached: true,
+    });
+    expect(body).toContain("Thanks for your booking, Ernest.");
+    expect(body).toContain("Your tee time: Sat 6 Dec 2025, 07:30");
+    expect(body).toContain("tee sheet JPEG is attached");
+    expect(body).toContain("FULL SHEET");
+  });
+
+  it("notes when JPEG could not be attached", () => {
+    const body = buildBookingThanksEmailText({
+      sheetText: "SHEET",
+      jpegAttached: false,
+    });
+    expect(body).toContain("Thanks for your booking.");
+    expect(body).toContain("could not be attached");
+    expect(body).toContain("SHEET");
   });
 });

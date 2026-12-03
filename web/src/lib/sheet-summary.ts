@@ -213,3 +213,36 @@ export async function buildDaySheetSummary(
     whatsappTemplate,
   };
 }
+
+/**
+ * Booking confirmation email body: thanks, booked time, then full sheet text.
+ * Wrap around the existing sheet summary — does not replace it.
+ */
+export function buildBookingThanksEmailText(params: {
+  playerName?: string | null;
+  /** e.g. WhatsApp {{1}} — date + tee-off time */
+  bookedTimeLabel?: string | null;
+  sheetText: string;
+  jpegAttached?: boolean;
+}): string {
+  const name = params.playerName?.trim();
+  const thanks = name
+    ? `Thanks for your booking, ${name}.`
+    : "Thanks for your booking.";
+  const lead: string[] = [thanks, ""];
+  const booked = params.bookedTimeLabel?.trim();
+  if (booked) {
+    lead.push(`Your tee time: ${booked}`);
+    lead.push("");
+  }
+  if (params.jpegAttached) {
+    lead.push("The current day's tee sheet JPEG is attached.");
+    lead.push("");
+  } else {
+    lead.push(
+      "Tee sheet JPEG could not be attached — full sheet text is below.",
+    );
+    lead.push("");
+  }
+  return `${lead.join("\n")}${params.sheetText}`;
+}

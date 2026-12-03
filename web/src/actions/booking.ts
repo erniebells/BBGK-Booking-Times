@@ -9,15 +9,39 @@ import {
   cancelBooking,
 } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
-import { buildDaySheetSummary } from "@/lib/sheet-summary";
+import {
+  buildBookingThanksEmailText,
+  buildDaySheetSummary,
+} from "@/lib/sheet-summary";
 import {
   formatNotifyDetails,
   notifyHadHardFailure,
   notifyHadRealDelivery,
   sendBookingConfirmation,
+  type EmailAttachment,
 } from "@/lib/notify";
+import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
+import { renderTeeSheetJpegBuffer } from "@/lib/teesheet-jpeg-server";
 import { writeAudit } from "@/lib/audit";
 import type { ActionResult } from "./auth";
+
+async function tryTeeSheetJpegAttachment(
+  dayId: string,
+): Promise<EmailAttachment | null> {
+  try {
+    const model = await buildTeeSheetJpegModel(dayId);
+    if (!model) return null;
+    const jpeg = renderTeeSheetJpegBuffer(model);
+    return {
+      filename: jpeg.filename,
+      content: jpeg.content,
+      contentType: jpeg.contentType,
+    };
+  } catch (e) {
+    console.error(`[notify] tee-sheet JPEG render failed for day=${dayId}:`, e);
+    return null;
+  }
+}
 
 async function notifyPlayerSheet(
   userId: string,
@@ -39,16 +63,26 @@ async function notifyPlayerSheet(
   }
 
   const whatsapp = user.whatsapp || user.phone;
+  const jpegAttachment = await tryTeeSheetJpegAttachment(dayId);
+  const emailText = buildBookingThanksEmailText({
+    playerName: user.name,
+    bookedTimeLabel: summary.whatsappTemplate?.param1 ?? null,
+    sheetText: summary.text,
+    jpegAttached: Boolean(jpegAttachment),
+  });
   console.info(
-    `[notify] notifyPlayerSheet user=${userId} day=${dayId} email=${user.email} whatsapp=${whatsapp ?? "(none)"}`,
+    `[notify] notifyPlayerSheet user=${userId} day=${dayId} email=${user.email} whatsapp=${whatsapp ?? "(none)"} jpeg=${jpegAttachment ? jpegAttachment.filename : "(none)"}`,
   );
   const results = await sendBookingConfirmation({
     email: user.email,
     whatsapp,
     subject: summary.subject,
+    // WhatsApp free-form keeps existing full sheet text; email gets thanks + JPEG.
     text: summary.text,
-    // Meta {{1}} date+time, {{2}} fourball — email still gets full sheet text.
+    emailText,
+    // Meta {{1}} date+time, {{2}} fourball — unchanged.
     templateBody: summary.whatsappTemplate,
+    emailAttachments: jpegAttachment ? [jpegAttachment] : undefined,
   });
 
   await writeAudit({
@@ -59,6 +93,8 @@ async function notifyPlayerSheet(
     metadata: {
       email: user.email,
       whatsapp: whatsapp ?? null,
+      jpegAttached: Boolean(jpegAttachment),
+      jpegFilename: jpegAttachment?.filename ?? null,
       channels: results.map((r) => ({
         channel: r.channel,
         mode: r.mode,

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Native canvas for server-side WhatsApp JPEG email attachments.
+  serverExternalPackages: ["@napi-rs/canvas"],
   async headers() {
     return [
       {

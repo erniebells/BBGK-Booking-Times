@@ -1,6 +1,6 @@
 {
   "name": "golf-tee-booking",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.9.1",
+    "@napi-rs/canvas": "^1.2.1",
     "@prisma/client": "^6.14.0",
     "@types/qrcode": "^1.5.6",
     "bcryptjs": "^3.0.2",
