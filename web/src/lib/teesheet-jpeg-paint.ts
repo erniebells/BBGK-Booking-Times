@@ -45,31 +45,21 @@ export type TeeSheetPaintContext = {
   measureText(text: string): { width: number };
 };
 
-function roundRect(
-  ctx: TeeSheetPaintContext,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
 export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
-  const metaLines = 1;
+  const sponsorText = model.sponsor?.trim() || "";
+  const notesText = model.notes?.trim() || "";
+  // Date → Sponsor? → Club → Format → Notes?
+  let headerBlock =
+    44 + // date
+    10 +
+    34 + // club
+    8 +
+    24; // format of play
+  if (sponsorText) headerBlock += 10 + 30;
+  if (notesText) headerBlock += 8 + 22;
   return (
     PAD_TOP +
-    48 + // brand
-    8 +
-    28 * metaLines + // date/format line
+    headerBlock +
     14 +
     BANNER_H +
     HEADER_H +
@@ -106,50 +96,48 @@ export function paintTeeSheetJpeg(
   ctx.fillRect(0, 0, width, 420);
 
   let y = PAD_TOP;
+  const centerX = width / 2;
+  const sponsorText = model.sponsor?.trim() || "";
+  const notesText = model.notes?.trim() || "";
 
-  // Brand row
+  // 1) DATE — largest, bold, centred
   ctx.fillStyle = "#0a3d2e";
-  ctx.font = '700 40px "Noto Serif", "Liberation Serif", Georgia, serif';
+  ctx.font = '800 40px "Noto Serif", "Liberation Serif", Georgia, serif';
   ctx.textBaseline = "top";
-  ctx.fillText(model.clubName, PAD_X, y);
+  ctx.textAlign = "center";
+  ctx.fillText(model.dateLabel, centerX, y);
+  y += 48;
 
-  const badge = "BBGK · Tee sheet";
-  ctx.font = '700 13px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-  const badgeW = ctx.measureText(badge).width + 24;
-  const badgeH = 28;
-  const badgeX = width - PAD_X - badgeW;
-  const badgeY = y + 8;
-  ctx.fillStyle = "#ffffff";
-  roundRect(ctx, badgeX, badgeY, badgeW, badgeH, 8);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(10,61,46,0.25)";
-  ctx.lineWidth = 1;
-  roundRect(ctx, badgeX, badgeY, badgeW, badgeH, 8);
-  ctx.stroke();
+  // 2) SPONSOR — second largest; hide when empty
+  if (sponsorText) {
+    ctx.fillStyle = "#102418";
+    ctx.font = '800 26px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
+    ctx.fillText(`Sponsored by: ${sponsorText}`, centerX, y);
+    y += 36;
+  }
+
+  // 3) CLUB — centred name (logo optional; text-only keeps paint sync)
   ctx.fillStyle = "#0a3d2e";
-  ctx.textBaseline = "middle";
-  ctx.fillText(badge, badgeX + 12, badgeY + badgeH / 2);
+  ctx.font = '700 28px "Noto Serif", "Liberation Serif", Georgia, serif';
+  ctx.fillText(model.clubName, centerX, y);
+  y += 36;
 
-  y += 52;
+  // 4) Format of Play / Notes — two lines; hide empty
+  ctx.fillStyle = "rgba(16,36,24,0.78)";
+  ctx.font = '600 18px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
+  if (model.formatLabel?.trim()) {
+    ctx.fillText(`Format of Play: ${model.formatLabel.trim()}`, centerX, y);
+    y += 26;
+  }
+  if (notesText) {
+    ctx.fillText(`Notes: ${notesText}`, centerX, y);
+    y += 24;
+  }
 
-  // Meta line
-  const sponsorBit = model.sponsor ? ` · Sponsor: ${model.sponsor}` : "";
-  ctx.textBaseline = "top";
-  ctx.fillStyle = "#102418";
-  ctx.font = '700 17px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-  const datePart = model.dateLabel;
-  ctx.fillText(datePart, PAD_X, y);
-  const dateW = ctx.measureText(datePart).width;
-  ctx.font = '600 17px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-  ctx.fillStyle = "rgba(16,36,24,0.72)";
-  ctx.fillText(
-    ` · Format of play: ${model.formatLabel}${sponsorBit}`,
-    PAD_X + dateW,
-    y,
-  );
-  y += 30;
+  ctx.textAlign = "left";
+  y += 10;
 
-  // Yellow sponsor / banner bar + table
+  // Yellow players / banner bar + table
   const tableX = PAD_X;
   const tableW = width - PAD_X * 2;
   const tableTop = y;

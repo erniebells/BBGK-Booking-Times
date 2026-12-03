@@ -12,6 +12,8 @@ export type TeeSheetJpegModel = {
   dateIso: string;
   formatLabel: string;
   sponsor: string | null;
+  /** Day notes; omitted from JPEG header when empty. */
+  notes?: string | null;
   showTeeColumn: boolean;
   playerCount: number;
   capacity: number;

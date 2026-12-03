@@ -79,11 +79,12 @@ const editDaySchema = z.object({
   dayId: z.string().min(1),
   title: z.string().min(1).max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  sponsor: z.string().max(120).optional(),
   formatLabel: z.string().min(1).max(80),
   notes: z.string().max(2000).optional(),
 });
 
-/** Edit playing-day date, name, format of play, and notes (keeps slots/bookings). */
+/** Edit playing-day date, name, sponsor, format of play, and notes (keeps slots/bookings). */
 export async function updatePlayingDayDetails(
   _prev: ActionResult | null,
   formData: FormData,
@@ -93,13 +94,15 @@ export async function updatePlayingDayDetails(
     dayId: formData.get("dayId"),
     title: formData.get("title"),
     date: formData.get("date"),
+    sponsor: formData.get("sponsor") || undefined,
     formatLabel: formData.get("formatLabel"),
     notes: formData.get("notes") || undefined,
   });
   if (!parsed.success) {
     return {
       ok: false,
-      error: "Invalid details — check date, name, format of play, and notes.",
+      error:
+        "Invalid details — check date, name, sponsor, format of play, and notes.",
     };
   }
 
@@ -116,6 +119,7 @@ export async function updatePlayingDayDetails(
   const prevDateKey = formatClubDateInput(day.date, settings.timezone);
   const dateChanged = prevDateKey !== parsed.data.date;
   const title = parsed.data.title.trim();
+  const sponsor = parsed.data.sponsor?.trim() || null;
   const formatLabel = parsed.data.formatLabel.trim();
   const notes = parsed.data.notes?.trim() || null;
 
@@ -125,6 +129,7 @@ export async function updatePlayingDayDetails(
       data: {
         title,
         date: nextDate,
+        sponsor,
         formatLabel,
         notes,
       },
@@ -154,6 +159,7 @@ export async function updatePlayingDayDetails(
     metadata: {
       title,
       date: parsed.data.date,
+      sponsor,
       formatLabel,
       notes,
       dateChanged,

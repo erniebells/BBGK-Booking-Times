@@ -74,6 +74,7 @@ export async function buildTeeSheetJpegModel(
     dateIso,
     formatLabel,
     sponsor: day.sponsor,
+    notes: day.notes,
     showTeeColumn,
     playerCount,
     capacity,

@@ -204,12 +204,102 @@ label {
   gap: 0.5rem;
 }
 
+/* Tee-sheet day header: Date → Sponsor → Club → Format/Notes */
+.teesheet-day-header {
+  display: grid;
+  gap: 0.35rem;
+  text-align: center;
+  padding: 0.25rem 0.25rem 0.15rem;
+}
+
+.teesheet-day-date {
+  margin: 0;
+  font-family: var(--font-display), Fraunces, Georgia, serif;
+  font-size: clamp(1.65rem, 5.5vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #0a3d2e;
+  letter-spacing: -0.01em;
+}
+
+.teesheet-day-sponsor {
+  margin: 0;
+  font-size: clamp(1.15rem, 3.8vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.25;
+  color: #102418;
+}
+
+.teesheet-day-club {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.teesheet-day-logo {
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.teesheet-day-club-name {
+  margin: 0;
+  font-family: var(--font-display), Fraunces, Georgia, serif;
+  font-size: clamp(1rem, 3.2vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #0a3d2e;
+}
+
+.teesheet-day-meta {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgb(16 36 24 / 0.78);
+}
+
+@media print {
+  .teesheet-day-header {
+    break-inside: avoid;
+  }
+
+  .teesheet-day-date {
+    font-size: 22pt;
+  }
+
+  .teesheet-day-sponsor {
+    font-size: 14pt;
+  }
+
+  .teesheet-day-club-name {
+    font-size: 12pt;
+  }
+
+  .teesheet-day-logo {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .site-header,
+  .mobile-bottom-nav,
+  .install-banner,
+  .teesheet-scroll-hint,
+  .btn {
+    display: none !important;
+  }
+}
+
 /* Yellow club tee-sheet grid (English labels) */
 .teesheet-sponsor-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.75rem;
   background: #f5d547;
   color: #1a1a1a;

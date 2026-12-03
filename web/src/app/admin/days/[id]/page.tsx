@@ -8,6 +8,7 @@ import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePlayingDayIfPast } from "@/lib/playing-days";
+import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
 import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 
 export default async function AdminDayPage({
@@ -45,6 +46,8 @@ export default async function AdminDayPage({
   const formatOfPlay =
     day.formatLabel ||
     (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
+  const settings = await getClubSettings();
+  const clubName = resolveClubDisplayName(settings.clubName);
   const jpegModel = await buildTeeSheetJpegModel(day.id);
 
   return (
@@ -87,6 +90,7 @@ export default async function AdminDayPage({
       <TeeSheetGrid
         dayId={day.id}
         dayTitle={day.title}
+        clubName={clubName}
         dateLabel={formatClubDate(day.date)}
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}

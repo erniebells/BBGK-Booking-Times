@@ -62,6 +62,7 @@ type SlotRow = {
 export function TeeSheetGrid({
   dayId,
   dayTitle,
+  clubName,
   dateLabel,
   sponsor,
   formatLabel,
@@ -74,7 +75,9 @@ export function TeeSheetGrid({
   viewOnlyReason,
 }: {
   dayId: string;
+  /** Sheet name (admin label); not shown in the public header stack. */
   dayTitle: string;
+  clubName: string;
   dateLabel: string;
   sponsor: string | null;
   formatLabel: string | null;
@@ -89,38 +92,33 @@ export function TeeSheetGrid({
 }) {
   const playerCount = slots.reduce((sum, s) => sum + s.places.length, 0);
   const capacity = slots.reduce((sum, s) => sum + s.capacity, 0);
+  const sponsorText = sponsor?.trim() || "";
+  const formatText = formatLabel?.trim() || "";
   const notesText = notes?.trim() || "";
   const allPlaces = slots.flatMap((s) => s.places);
   const duplicateNames = findDuplicatePlayerNameKeys(allPlaces);
 
   return (
     <div className="card-stack">
-      <div>
-        <h1 className="font-display text-3xl text-emerald-950 sm:text-4xl">
-          {dateLabel}
-        </h1>
-        <p className="mt-1 text-sm text-emerald-950/70">
-          <span className="font-semibold text-emerald-950">{dayTitle}</span>
-          {formatLabel ? (
-            <>
-              {" · "}
-              <span>Format of play: {formatLabel}</span>
-            </>
-          ) : null}
-          {notesText ? (
-            <>
-              {" · "}
-              <span>Notes: {notesText}</span>
-            </>
-          ) : null}
-        </p>
-      </div>
+      {/* Exact share/print header: Date → Sponsor → Club → Format/Notes */}
+      <header className="teesheet-day-header" aria-label={dayTitle}>
+        <h1 className="teesheet-day-date">{dateLabel}</h1>
+        {sponsorText ? (
+          <p className="teesheet-day-sponsor">Sponsored by: {sponsorText}</p>
+        ) : null}
+        <div className="teesheet-day-club">
+          <ClubLogoMark clubName={clubName} />
+          <p className="teesheet-day-club-name">{clubName}</p>
+        </div>
+        {formatText ? (
+          <p className="teesheet-day-meta">Format of Play: {formatText}</p>
+        ) : null}
+        {notesText ? (
+          <p className="teesheet-day-meta">Notes: {notesText}</p>
+        ) : null}
+      </header>
 
       <div className="teesheet-sponsor-bar">
-        <span>
-          <strong>Sponsor</strong>
-          {sponsor ? `: ${sponsor}` : ""}
-        </span>
         <span>
           <strong>Players</strong>: {playerCount}/{capacity}
         </span>
@@ -218,6 +216,23 @@ export function TeeSheetGrid({
         </table>
       </div>
     </div>
+  );
+}
+
+/** Club crest from /public/logo.png — hidden if the asset is missing. */
+function ClubLogoMark({ clubName }: { clubName: string }) {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- static public asset with onError fallback
+    <img
+      src="/logo.png"
+      alt={`${clubName} logo`}
+      width={56}
+      height={56}
+      className="teesheet-day-logo"
+      onError={() => setVisible(false)}
+    />
   );
 }
 
