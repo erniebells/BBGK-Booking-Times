@@ -13,6 +13,7 @@ FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 RUN apt-get update -qq && apt-get install -y -qq openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
+# Context must not include nested teetimes/ clones (see .dockerignore).
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV DATABASE_URL="postgresql://golf:golf@db:5432/golf_tee"

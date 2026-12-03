@@ -1,28 +1,16 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import {
-  createPlayingDay,
-  previewSlots,
-  type CloneDayPrefill,
-} from "@/actions/admin";
+import { createPlayingDay, previewSlots } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
 
-export function NewPlayingDayForm({
-  clone,
-}: {
-  clone?: CloneDayPrefill | null;
-}) {
+export function NewPlayingDayForm() {
   const [createState, createAction, creating] = useActionState(
     createPlayingDay,
     null,
   );
-  const [format, setFormat] = useState<"TEE_TIMES" | "SHOTGUN">(
-    clone?.sheetFormat ?? "TEE_TIMES",
-  );
-  const [preview, setPreview] = useState<string[] | null>(
-    clone?.slotRows?.length ? clone.slotRows : null,
-  );
+  const [format, setFormat] = useState<"TEE_TIMES" | "SHOTGUN">("TEE_TIMES");
+  const [preview, setPreview] = useState<string[] | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   async function onPreview(formData: FormData) {
@@ -36,49 +24,22 @@ export function NewPlayingDayForm({
     }
   }
 
-  const isClone = Boolean(clone?.cloneFromId);
-
   return (
     <div className="mx-auto max-w-2xl card-stack">
-      <h1 className="font-display text-3xl text-emerald-950">
-        {isClone ? "Clone tee sheet" : "New tee sheet"}
-      </h1>
-      {isClone && (
-        <p className="text-sm text-emerald-950/70">
-          Cloning <strong>{clone!.sourceTitle}</strong> — copies times/tees and
-          type of play only (no bookings). Change Date, Sponsor, or Type of play
-          below, then save as a <strong>draft</strong>.
-        </p>
-      )}
+      <h1 className="font-display text-3xl text-emerald-950">New tee sheet</h1>
       <form action={createAction} className="card-stack">
         <FormMessage result={createState} />
-        {isClone && (
-          <input type="hidden" name="cloneFromId" value={clone!.cloneFromId} />
-        )}
         <label>
           Sheet name (optional — defaults to the date)
-          <input
-            name="title"
-            placeholder="Leave blank to use the date"
-            defaultValue={clone?.title ?? ""}
-          />
+          <input name="title" placeholder="Leave blank to use the date" />
         </label>
         <label>
           Date
-          <input
-            name="date"
-            type="date"
-            required
-            defaultValue={clone?.date ?? ""}
-          />
+          <input name="date" type="date" required />
         </label>
         <label>
           Sponsor of the day
-          <input
-            name="sponsor"
-            placeholder="e.g. Local sponsor"
-            defaultValue={clone?.sponsor ?? ""}
-          />
+          <input name="sponsor" placeholder="e.g. Local sponsor" />
         </label>
         <label>
           Type of play
@@ -98,33 +59,19 @@ export function NewPlayingDayForm({
           <input
             name="formatLabel"
             key={format}
-            defaultValue={
-              clone && clone.sheetFormat === format
-                ? clone.formatLabel
-                : format === "SHOTGUN"
-                  ? "Shotgun"
-                  : "Tee Times"
-            }
+            defaultValue={format === "SHOTGUN" ? "Shotgun" : "Tee Times"}
           />
         </label>
         <label>
           Notes
-          <textarea
-            name="notes"
-            rows={2}
-            defaultValue={clone?.notes ?? ""}
-          />
+          <textarea name="notes" rows={2} />
         </label>
 
         {format === "TEE_TIMES" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
               First start time
-              <input
-                name="firstTeeTime"
-                required
-                defaultValue={clone?.firstTeeTime ?? "07:00"}
-              />
+              <input name="firstTeeTime" required defaultValue="07:00" />
             </label>
             <label>
               Number of slots (10 min apart, Tee 1)
@@ -133,31 +80,16 @@ export function NewPlayingDayForm({
                 type="number"
                 min={1}
                 max={80}
-                defaultValue={clone?.slotCount ?? 12}
+                defaultValue={12}
                 required
               />
             </label>
-            {isClone && clone?.sheetFormat === "TEE_TIMES" && (
-              <p className="sm:col-span-2 text-sm text-emerald-950/70">
-                Keeping Tee Times copies the source slot times exactly (empty
-                cells). Change Type of play to rebuild with First start / slot
-                count.
-              </p>
-            )}
           </div>
         ) : (
           <div className="grid gap-3">
             <label>
               Start time (everyone starts together)
-              <input
-                name="firstTeeTime"
-                required
-                defaultValue={
-                  clone?.sheetFormat === "SHOTGUN"
-                    ? clone.firstTeeTime
-                    : "10:30"
-                }
-              />
+              <input name="firstTeeTime" required defaultValue="10:30" />
             </label>
             <p className="text-sm text-emerald-950/70">
               Shotgun builds automatically: <strong>3 slots on Tee 1</strong>{" "}
@@ -177,11 +109,7 @@ export function NewPlayingDayForm({
             Preview slots
           </button>
           <button type="submit" className="btn" disabled={creating}>
-            {creating
-              ? "Saving…"
-              : isClone
-                ? "Save clone as draft"
-                : "Create draft"}
+            {creating ? "Saving…" : "Create draft"}
           </button>
         </div>
       </form>

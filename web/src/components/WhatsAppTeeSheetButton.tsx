@@ -6,7 +6,7 @@ import { downloadTeeSheetJpeg } from "@/lib/teesheet-jpeg-draw";
 
 /**
  * Toolbar control: download a WhatsApp-friendly JPEG of the tee sheet.
- * Does not replace CSV Export — sits next to Clone.
+ * Does not replace CSV Export — sits next to Edit.
  */
 export function WhatsAppTeeSheetButton({
   dayId,
