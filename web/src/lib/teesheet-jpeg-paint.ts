@@ -59,16 +59,146 @@ export type TeeSheetPaintOptions = {
 };
 
 const LOGO_SIZE = 44;
+const DETAIL_LINE_H = 19;
+const SPONSOR_LINE_H = 25;
+const DETAIL_MAX_LINES = 2;
+/** Approx advance for 16px sans — used only for height measure without a live ctx. */
+const DETAIL_AVG_CHAR_W = 9;
+const SPONSOR_AVG_CHAR_W = 13;
+
+function ellipsizeToWidth(
+  text: string,
+  maxWidth: number,
+  measure: (s: string) => number,
+): string {
+  if (measure(text) <= maxWidth) return text;
+  let clipped = text;
+  while (clipped.length > 1 && measure(`${clipped}…`) > maxWidth) {
+    clipped = clipped.slice(0, -1).trimEnd();
+  }
+  return clipped ? `${clipped}…` : "…";
+}
+
+/**
+ * Word-wrap to at most maxLines within maxWidth.
+ * If still too long, last line is truncated with an ellipsis (no horizontal clip).
+ */
+export function wrapTextToLines(
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+  measure: (s: string) => number,
+): string[] {
+  const trimmed = text.trim();
+  if (!trimmed || maxLines < 1) return [];
+  const words = trimmed.split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+  const fits = (s: string) => measure(s) <= maxWidth;
+
+  const pushHardSplit = (token: string) => {
+    let chunk = token;
+    while (chunk) {
+      if (fits(chunk)) {
+        current = chunk;
+        return;
+      }
+      let lo = 1;
+      let hi = chunk.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (fits(chunk.slice(0, mid))) lo = mid;
+        else hi = mid - 1;
+      }
+      const take = Math.max(1, lo);
+      if (lines.length >= maxLines - 1) {
+        current = ellipsizeToWidth(chunk, maxWidth, measure);
+        return;
+      }
+      lines.push(chunk.slice(0, take));
+      chunk = chunk.slice(take);
+    }
+  };
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    const candidate = current ? `${current} ${word}` : word;
+    if (fits(candidate)) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      if (lines.length >= maxLines - 1) {
+        const rest = [current, ...words.slice(i)].join(" ");
+        lines.push(ellipsizeToWidth(rest, maxWidth, measure));
+        return lines;
+      }
+      lines.push(current);
+      current = "";
+      if (!fits(word)) {
+        pushHardSplit(word);
+      } else {
+        current = word;
+      }
+      continue;
+    }
+    pushHardSplit(word);
+  }
+  if (current) {
+    if (lines.length >= maxLines) {
+      lines[maxLines - 1] = ellipsizeToWidth(
+        `${lines[maxLines - 1]} ${current}`,
+        maxWidth,
+        measure,
+      );
+      return lines.slice(0, maxLines);
+    }
+    lines.push(current);
+  }
+  return lines.slice(0, maxLines);
+}
+
+function estimateLines(
+  text: string,
+  maxWidth: number,
+  avgCharW: number,
+  maxLines: number,
+): number {
+  if (!text.trim()) return 0;
+  return wrapTextToLines(text, maxWidth, maxLines, (s) => s.length * avgCharW)
+    .length;
+}
 
 export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
-  const sponsorText = model.sponsor?.trim() || "";
+  const sponsorText = model.sponsor?.trim()
+    ? `Sponsored by: ${model.sponsor.trim()}`
+    : "";
   const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
-  // Logo+date row → Sponsor? → bare format? → bare notes? (tight)
+  const maxW = TEESHEET_JPEG_WIDTH - PAD_X * 2;
+  // Logo+date row → Sponsor? → bare format? → bare notes? (tight; wrap ≤2)
   let headerBlock = LOGO_SIZE + 4;
-  if (sponsorText) headerBlock += 3 + 22;
-  if (formatText) headerBlock += 1 + 18;
-  if (notesText) headerBlock += 1 + 18;
+  const sponsorLines = estimateLines(
+    sponsorText,
+    maxW,
+    SPONSOR_AVG_CHAR_W,
+    DETAIL_MAX_LINES,
+  );
+  if (sponsorLines) headerBlock += 3 + sponsorLines * SPONSOR_LINE_H;
+  const formatLines = estimateLines(
+    formatText,
+    maxW,
+    DETAIL_AVG_CHAR_W,
+    DETAIL_MAX_LINES,
+  );
+  if (formatLines) headerBlock += 1 + formatLines * DETAIL_LINE_H;
+  const notesLines = estimateLines(
+    notesText,
+    maxW,
+    DETAIL_AVG_CHAR_W,
+    DETAIL_MAX_LINES,
+  );
+  if (notesLines) headerBlock += 1 + notesLines * DETAIL_LINE_H;
   return (
     PAD_TOP +
     headerBlock +
@@ -132,26 +262,51 @@ export function paintTeeSheetJpeg(
   ctx.fillText(model.dateLabel, x, y + LOGO_SIZE / 2);
   y += LOGO_SIZE + 4;
 
-  // 2) SPONSOR — under date; hide when empty
+  // 2) SPONSOR — under date; hide when empty; wrap ≤2 centred lines
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
+  const textMaxW = width - PAD_X * 2;
   if (sponsorText) {
     ctx.fillStyle = "#102418";
     ctx.font = '800 24px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-    ctx.fillText(`Sponsored by: ${sponsorText}`, centerX, y);
-    y += 25;
+    const sponsorLines = wrapTextToLines(
+      `Sponsored by: ${sponsorText}`,
+      textMaxW,
+      DETAIL_MAX_LINES,
+      (s) => ctx.measureText(s).width,
+    );
+    for (const line of sponsorLines) {
+      ctx.fillText(line, centerX, y);
+      y += SPONSOR_LINE_H;
+    }
   }
 
-  // 3) Bare format / notes — smaller, no labels; hide empty
+  // 3) Bare format / notes — smaller, no labels; wrap ≤2; hide empty
   ctx.fillStyle = "rgba(16,36,24,0.72)";
   ctx.font = '600 16px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
   if (formatText) {
-    ctx.fillText(formatText, centerX, y);
-    y += 19;
+    const formatLines = wrapTextToLines(
+      formatText,
+      textMaxW,
+      DETAIL_MAX_LINES,
+      (s) => ctx.measureText(s).width,
+    );
+    for (const line of formatLines) {
+      ctx.fillText(line, centerX, y);
+      y += DETAIL_LINE_H;
+    }
   }
   if (notesText) {
-    ctx.fillText(notesText, centerX, y);
-    y += 19;
+    const notesLines = wrapTextToLines(
+      notesText,
+      textMaxW,
+      DETAIL_MAX_LINES,
+      (s) => ctx.measureText(s).width,
+    );
+    for (const line of notesLines) {
+      ctx.fillText(line, centerX, y);
+      y += DETAIL_LINE_H;
+    }
   }
 
   ctx.textAlign = "left";

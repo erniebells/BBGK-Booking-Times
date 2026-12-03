@@ -209,7 +209,9 @@ label {
   display: grid;
   gap: 0.05rem;
   text-align: center;
-  padding: 0.2rem 0.25rem 0.1rem;
+  padding: 0.2rem 0.5rem 0.1rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .teesheet-day-date-row {
@@ -218,6 +220,8 @@ label {
   justify-content: center;
   gap: 0.55rem;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .teesheet-day-date {
@@ -228,6 +232,8 @@ label {
   line-height: 1.12;
   color: #0a3d2e;
   letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .teesheet-day-sponsor {
@@ -236,6 +242,15 @@ label {
   font-weight: 800;
   line-height: 1.15;
   color: #102418;
+  max-width: 100%;
+  padding: 0 0.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .teesheet-day-logo {
@@ -249,8 +264,18 @@ label {
   margin: 0;
   font-size: 0.85rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   color: rgb(16 36 24 / 0.72);
+  max-width: 100%;
+  padding: 0 0.35rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 @media print {
