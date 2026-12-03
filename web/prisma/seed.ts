@@ -126,7 +126,7 @@ async function main() {
         format: PlayingDayFormat.SHOTGUN,
         formatLabel: "Shotgun",
         sponsor: "Demo Sponsor",
-        notes: "Seeded shotgun — Tee 1×3, Tees 2–9×2 from one start.",
+        notes: "Seeded shotgun — Tee 1×3, Tees 6 & 9×1, other tees ×2 from one start.",
         firstTeeTime: "10:30",
         lastTeeTime: "10:50",
         intervalMinutes: 10,

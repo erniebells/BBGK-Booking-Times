@@ -17,7 +17,7 @@ docker compose exec app npm run db:seed
 curl -I http://localhost:3025
 ```
 
-After a branding pull: **`git pull` → `docker compose up -d --build` → `docker compose exec app npm run db:seed`**. Migrate deploy on container start also renames Demo → Boggomsbaai; `getClubSettings()` upgrades a leftover Demo name on the next request.
+After a branding pull: **`git pull` → `docker compose up -d --build` → `docker compose exec app npm run db:seed`**. Migrate deploy on container start also renames Demo → Boggomsbaai; `getClubSettings()` upgrades a leftover Demo name on the next request. App start also runs `db:repair-shotgun-tees` so already-open shotgun sheets drop the extra Tee 6 / Tee 9 time (bookings are moved onto the remaining slot when capacity allows).
 
 ### Passwords / exact login fields
 
@@ -57,7 +57,7 @@ Seed demo player: `member@demo.golf` / last 4 of SA ID `8001015009087` → **908
 
 - **Type of play**: Tee Times (normal) or Shotgun. Sheet shows **Format of play** label + Notes under the date with the sheet name.
 - **Tee Times**: Date, Sponsor, first start + slot count (10 min, Tee 1). Grid: TIME \| Player 1–4.
-- **Shotgun**: Date, Sponsor, one shared start time. Auto slots: Tee 1×3 (start/+10/+20), Tees 2–9×2 (start/+10). Rows ordered **tee then time** (19 rows). Grid: TIME \| TEE \| Player 1–4.
+- **Shotgun**: Date, Sponsor, one shared start time. Auto slots: Tee 1×3 (start/+10/+20), Tees 6 & 9×1 (start only), Tees 2–5 & 7–8×2 (start/+10). Rows ordered **tee then time** (17 rows). Grid: TIME \| TEE \| Player 1–4.
 - Chosen **Date** is stored as a club calendar day (noon UTC anchor) so it displays as the same day after save.
 
 **Clone / Export / Delete / Closed / Cancelled:** Admin list and day detail. Clone opens the create form prefilled (Date / Sponsor / Type of play editable) as a new **draft** (no bookings copied). **Export** downloads `teesheet-YYYY-MM-DD.csv` (UTF-8 CSV for Google Sheets) with date, type, tee, time, player places, and booking owner contact when present.
