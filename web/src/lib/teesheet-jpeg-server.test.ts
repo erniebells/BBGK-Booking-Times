@@ -27,8 +27,8 @@ const sampleModel: TeeSheetJpegModel = {
 };
 
 describe("renderTeeSheetJpegBuffer", () => {
-  it("renders a JPEG buffer with WhatsApp filename", () => {
-    const out = renderTeeSheetJpegBuffer(sampleModel);
+  it("renders a JPEG buffer with WhatsApp filename", async () => {
+    const out = await renderTeeSheetJpegBuffer(sampleModel);
     expect(out.filename).toBe("BBGK-teesheet-2025-12-06.jpg");
     expect(out.contentType).toBe("image/jpeg");
     expect(out.content.length).toBeGreaterThan(500);

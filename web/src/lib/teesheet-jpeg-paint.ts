@@ -43,24 +43,36 @@ export type TeeSheetPaintContext = {
   stroke(): void;
   fillText(text: string, x: number, y: number): void;
   measureText(text: string): { width: number };
+  drawImage(
+    // Browser CanvasImageSource or @napi-rs/canvas Image — keep loose for both.
+    image: unknown,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+  ): void;
 };
+
+export type TeeSheetPaintOptions = {
+  /** Optional club logo drawn left of the date (no club-name text). */
+  logo?: unknown | null;
+};
+
+const LOGO_SIZE = 44;
 
 export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
   const sponsorText = model.sponsor?.trim() || "";
+  const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
-  // Date → Sponsor? → Club → Format → Notes?
-  let headerBlock =
-    44 + // date
-    10 +
-    34 + // club
-    8 +
-    24; // format of play
-  if (sponsorText) headerBlock += 10 + 30;
-  if (notesText) headerBlock += 8 + 22;
+  // Logo+date row → Sponsor? → bare format? → bare notes? (tight)
+  let headerBlock = LOGO_SIZE + 4;
+  if (sponsorText) headerBlock += 3 + 22;
+  if (formatText) headerBlock += 1 + 18;
+  if (notesText) headerBlock += 1 + 18;
   return (
     PAD_TOP +
     headerBlock +
-    14 +
+    10 +
     BANNER_H +
     HEADER_H +
     model.slots.length * ROW_H +
@@ -79,6 +91,7 @@ export function paintTeeSheetJpeg(
   model: TeeSheetJpegModel,
   width = TEESHEET_JPEG_WIDTH,
   height = measureTeeSheetJpegHeight(model),
+  options: TeeSheetPaintOptions = {},
 ): void {
   // Background
   const grad = ctx.createLinearGradient(0, 0, 0, height);
@@ -98,40 +111,47 @@ export function paintTeeSheetJpeg(
   let y = PAD_TOP;
   const centerX = width / 2;
   const sponsorText = model.sponsor?.trim() || "";
+  const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
+  const logo = options.logo ?? null;
 
-  // 1) DATE — largest, bold, centred
+  // 1) Logo left of DATE — no club-name text; date dominant
   ctx.fillStyle = "#0a3d2e";
-  ctx.font = '800 40px "Noto Serif", "Liberation Serif", Georgia, serif';
-  ctx.textBaseline = "top";
-  ctx.textAlign = "center";
-  ctx.fillText(model.dateLabel, centerX, y);
-  y += 48;
+  ctx.font = '800 36px "Noto Serif", "Liberation Serif", Georgia, serif';
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  const dateW = ctx.measureText(model.dateLabel).width;
+  const gap = logo ? 12 : 0;
+  const logoW = logo ? LOGO_SIZE : 0;
+  const groupW = logoW + gap + dateW;
+  let x = centerX - groupW / 2;
+  if (logo) {
+    ctx.drawImage(logo, x, y, LOGO_SIZE, LOGO_SIZE);
+    x += LOGO_SIZE + gap;
+  }
+  ctx.fillText(model.dateLabel, x, y + LOGO_SIZE / 2);
+  y += LOGO_SIZE + 4;
 
-  // 2) SPONSOR — second largest; hide when empty
+  // 2) SPONSOR — under date; hide when empty
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
   if (sponsorText) {
     ctx.fillStyle = "#102418";
-    ctx.font = '800 26px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
+    ctx.font = '800 24px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
     ctx.fillText(`Sponsored by: ${sponsorText}`, centerX, y);
-    y += 36;
+    y += 25;
   }
 
-  // 3) CLUB — centred name (logo optional; text-only keeps paint sync)
-  ctx.fillStyle = "#0a3d2e";
-  ctx.font = '700 28px "Noto Serif", "Liberation Serif", Georgia, serif';
-  ctx.fillText(model.clubName, centerX, y);
-  y += 36;
-
-  // 4) Format of Play / Notes — two lines; hide empty
-  ctx.fillStyle = "rgba(16,36,24,0.78)";
-  ctx.font = '600 18px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-  if (model.formatLabel?.trim()) {
-    ctx.fillText(`Format of Play: ${model.formatLabel.trim()}`, centerX, y);
-    y += 26;
+  // 3) Bare format / notes — smaller, no labels; hide empty
+  ctx.fillStyle = "rgba(16,36,24,0.72)";
+  ctx.font = '600 16px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
+  if (formatText) {
+    ctx.fillText(formatText, centerX, y);
+    y += 19;
   }
   if (notesText) {
-    ctx.fillText(`Notes: ${notesText}`, centerX, y);
-    y += 24;
+    ctx.fillText(notesText, centerX, y);
+    y += 19;
   }
 
   ctx.textAlign = "left";

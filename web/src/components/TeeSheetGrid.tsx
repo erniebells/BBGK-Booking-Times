@@ -100,21 +100,20 @@ export function TeeSheetGrid({
 
   return (
     <div className="card-stack">
-      {/* Exact share/print header: Date → Sponsor → Club → Format/Notes */}
+      {/* v5 share/print: logo left of date; Sponsored by; bare format/notes */}
       <header className="teesheet-day-header" aria-label={dayTitle}>
-        <h1 className="teesheet-day-date">{dateLabel}</h1>
+        <div className="teesheet-day-date-row">
+          <ClubLogoMark clubName={clubName} />
+          <h1 className="teesheet-day-date">{dateLabel}</h1>
+        </div>
         {sponsorText ? (
           <p className="teesheet-day-sponsor">Sponsored by: {sponsorText}</p>
         ) : null}
-        <div className="teesheet-day-club">
-          <ClubLogoMark clubName={clubName} />
-          <p className="teesheet-day-club-name">{clubName}</p>
-        </div>
         {formatText ? (
-          <p className="teesheet-day-meta">Format of Play: {formatText}</p>
+          <p className="teesheet-day-detail">{formatText}</p>
         ) : null}
         {notesText ? (
-          <p className="teesheet-day-meta">Notes: {notesText}</p>
+          <p className="teesheet-day-detail">{notesText}</p>
         ) : null}
       </header>
 

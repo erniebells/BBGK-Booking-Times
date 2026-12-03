@@ -40,7 +40,7 @@ export function WhatsAppTeeSheetButton({
         }
         model = (await res.json()) as TeeSheetJpegModel;
       }
-      downloadTeeSheetJpeg(model);
+      await downloadTeeSheetJpeg(model);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Export failed.");
     } finally {
