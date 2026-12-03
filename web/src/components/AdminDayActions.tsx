@@ -9,7 +9,7 @@ import {
 import { WhatsAppTeeSheetButton } from "@/components/WhatsAppTeeSheetButton";
 import type { TeeSheetJpegModel } from "@/lib/teesheet-jpeg-types";
 
-/** Clone / WhatsApp JPEG / Export CSV / Delete / Closed / Cancelled controls. */
+/** Edit / WhatsApp JPEG / Export (CSV) / Delete / Closed / Cancelled controls. */
 export function AdminDayActions({
   dayId,
   status,
@@ -28,8 +28,8 @@ export function AdminDayActions({
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Link href={`/admin/days/new?cloneFrom=${dayId}`} className={btn}>
-        {compact ? "Clone" : "Clone tee sheet"}
+      <Link href={`/admin/days/${dayId}/edit`} className={btn}>
+        Edit
       </Link>
       <WhatsAppTeeSheetButton
         dayId={dayId}
@@ -42,7 +42,7 @@ export function AdminDayActions({
         className={btn}
         download
       >
-        Export
+        Export (CSV)
       </a>
       <form action={deletePlayingDayAction}>
         <input type="hidden" name="dayId" value={dayId} />
