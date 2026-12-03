@@ -31,7 +31,7 @@ async function tryTeeSheetJpegAttachment(
   try {
     const model = await buildTeeSheetJpegModel(dayId);
     if (!model) return null;
-    const jpeg = renderTeeSheetJpegBuffer(model);
+    const jpeg = await renderTeeSheetJpegBuffer(model);
     return {
       filename: jpeg.filename,
       content: jpeg.content,

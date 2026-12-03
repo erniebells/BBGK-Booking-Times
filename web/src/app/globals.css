@@ -204,12 +204,118 @@ label {
   gap: 0.5rem;
 }
 
+/* Tee-sheet day header v5: logo | date → Sponsored by → bare format/notes */
+.teesheet-day-header {
+  display: grid;
+  gap: 0.05rem;
+  text-align: center;
+  padding: 0.2rem 0.5rem 0.1rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.teesheet-day-date-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.teesheet-day-date {
+  margin: 0;
+  font-family: var(--font-display), Fraunces, Georgia, serif;
+  font-size: clamp(1.55rem, 5.2vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.12;
+  color: #0a3d2e;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.teesheet-day-sponsor {
+  margin: 0;
+  font-size: clamp(1.05rem, 3.5vw, 1.4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #102418;
+  max-width: 100%;
+  padding: 0 0.25rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.teesheet-day-logo {
+  width: 2.25rem;
+  height: 2.25rem;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.teesheet-day-detail {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: rgb(16 36 24 / 0.72);
+  max-width: 100%;
+  padding: 0 0.35rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+@media print {
+  .teesheet-day-header {
+    break-inside: avoid;
+    gap: 0.04rem;
+  }
+
+  .teesheet-day-date {
+    font-size: 20pt;
+  }
+
+  .teesheet-day-sponsor {
+    font-size: 12pt;
+  }
+
+  .teesheet-day-detail {
+    font-size: 9pt;
+  }
+
+  .teesheet-day-logo {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .site-header,
+  .mobile-bottom-nav,
+  .install-banner,
+  .teesheet-scroll-hint,
+  .btn {
+    display: none !important;
+  }
+}
+
 /* Yellow club tee-sheet grid (English labels) */
 .teesheet-sponsor-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.75rem;
   background: #f5d547;
   color: #1a1a1a;

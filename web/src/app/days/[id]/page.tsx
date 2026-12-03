@@ -10,7 +10,7 @@ import {
   autoClosePlayingDayIfPast,
   isPlayingDayPast,
 } from "@/lib/playing-days";
-import { getClubSettings } from "@/lib/club";
+import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
 
 export default async function DayDetailPage({
   params,
@@ -41,6 +41,7 @@ export default async function DayDetailPage({
   if (!day) notFound();
 
   const settings = await getClubSettings();
+  const clubName = resolveClubDisplayName(settings.clubName);
   const past = isPlayingDayPast(day.date, new Date(), settings.timezone);
 
   // Member (and /days) path: only published today/future. Past/closed stay on Admin.
@@ -70,6 +71,7 @@ export default async function DayDetailPage({
       <TeeSheetGrid
         dayId={day.id}
         dayTitle={day.title}
+        clubName={clubName}
         dateLabel={formatClubDate(day.date)}
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}

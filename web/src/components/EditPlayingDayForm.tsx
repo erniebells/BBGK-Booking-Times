@@ -9,12 +9,14 @@ export function EditPlayingDayForm({
   dayId,
   title,
   date,
+  sponsor,
   formatLabel,
   notes,
 }: {
   dayId: string;
   title: string;
   date: string;
+  sponsor: string;
   formatLabel: string;
   notes: string;
 }) {
@@ -33,8 +35,9 @@ export function EditPlayingDayForm({
       </Link>
       <h1 className="font-display text-3xl text-emerald-950">Edit tee sheet</h1>
       <p className="text-sm text-emerald-950/70">
-        Change the date, sheet name, format of play, or notes. Slots and
-        bookings stay; moving the date keeps the same tee times on the new day.
+        Change the date, sheet name, sponsor, format of play, or notes. Slots
+        and bookings stay; moving the date keeps the same tee times on the new
+        day.
       </p>
       <form action={formAction} className="card-stack">
         <FormMessage result={state} />
@@ -46,6 +49,15 @@ export function EditPlayingDayForm({
         <label>
           Date
           <input name="date" type="date" required defaultValue={date} />
+        </label>
+        <label>
+          Sponsor (shown under the date; leave blank to hide)
+          <input
+            name="sponsor"
+            defaultValue={sponsor}
+            maxLength={120}
+            placeholder="e.g. Local sponsor"
+          />
         </label>
         <label>
           Format of play (label on sheet)
