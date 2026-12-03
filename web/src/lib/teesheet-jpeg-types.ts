@@ -1,0 +1,26 @@
+export type TeeSheetJpegSlot = {
+  timeLabel: string;
+  teeNumber: number;
+  /** Length 4; null/empty → em dash in the image. */
+  players: (string | null)[];
+};
+
+export type TeeSheetJpegModel = {
+  clubName: string;
+  dateLabel: string;
+  /** YYYY-MM-DD for filename */
+  dateIso: string;
+  formatLabel: string;
+  sponsor: string | null;
+  showTeeColumn: boolean;
+  playerCount: number;
+  capacity: number;
+  /** e.g. "Shotgun start · 10:30" or "Staggered tee times · from 07:30" */
+  bannerLeft: string;
+  slots: TeeSheetJpegSlot[];
+};
+
+export function teeSheetJpegFilename(dateIso: string): string {
+  const safe = dateIso.replace(/[^\d-]/g, "") || "sheet";
+  return `BBGK-teesheet-${safe}.jpg`;
+}

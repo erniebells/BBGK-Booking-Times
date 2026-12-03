@@ -8,6 +8,7 @@ import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePlayingDayIfPast } from "@/lib/playing-days";
+import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 
 export default async function AdminDayPage({
   params,
@@ -44,6 +45,7 @@ export default async function AdminDayPage({
   const formatOfPlay =
     day.formatLabel ||
     (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
+  const jpegModel = await buildTeeSheetJpegModel(day.id);
 
   return (
     <div className="card-stack">
@@ -55,7 +57,11 @@ export default async function AdminDayPage({
           <p className="text-sm text-emerald-900/60">{day.status}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <AdminDayActions dayId={day.id} status={day.status} />
+          <AdminDayActions
+            dayId={day.id}
+            status={day.status}
+            jpegModel={jpegModel}
+          />
           {day.status === "DRAFT" && (
             <form action={publish}>
               <button className="btn" type="submit">

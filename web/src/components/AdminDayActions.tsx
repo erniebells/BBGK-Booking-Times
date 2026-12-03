@@ -6,16 +6,21 @@ import {
   closePlayingDayAction,
   deletePlayingDayAction,
 } from "@/actions/admin";
+import { WhatsAppTeeSheetButton } from "@/components/WhatsAppTeeSheetButton";
+import type { TeeSheetJpegModel } from "@/lib/teesheet-jpeg-types";
 
-/** Clone / Delete / Closed / Cancelled controls for a playing day. */
+/** Clone / WhatsApp JPEG / Export CSV / Delete / Closed / Cancelled controls. */
 export function AdminDayActions({
   dayId,
   status,
   compact = false,
+  jpegModel = null,
 }: {
   dayId: string;
   status: string;
   compact?: boolean;
+  /** Optional preloaded JPEG model (admin day detail). */
+  jpegModel?: TeeSheetJpegModel | null;
 }) {
   const btn = compact
     ? "btn btn-secondary shrink-0 text-xs"
@@ -26,6 +31,12 @@ export function AdminDayActions({
       <Link href={`/admin/days/new?cloneFrom=${dayId}`} className={btn}>
         {compact ? "Clone" : "Clone tee sheet"}
       </Link>
+      <WhatsAppTeeSheetButton
+        dayId={dayId}
+        className={btn}
+        compact={compact}
+        model={jpegModel}
+      />
       <a
         href={`/api/admin/days/${dayId}/export`}
         className={btn}
