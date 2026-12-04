@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   bookPlayerCell,
   adminClearPlayerCell,
@@ -8,6 +9,7 @@ import {
 } from "@/actions/booking";
 import { FormMessage } from "@/components/ActionForm";
 import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
+import { useTeeSheetLiveRefresh } from "@/hooks/useTeeSheetLiveRefresh";
 import { bookingShareMessage } from "@/lib/public-url";
 import {
   findDuplicatePlayerNameKeys,
@@ -90,6 +92,18 @@ export function TeeSheetGrid({
   defaultPlayerName?: string;
   viewOnlyReason?: string | null;
 }) {
+  const [pauseRefresh, setPauseRefresh] = useState(false);
+  const pauseCountRef = useRef(0);
+  const setBookFormPaused = useCallback((paused: boolean) => {
+    pauseCountRef.current = Math.max(
+      0,
+      pauseCountRef.current + (paused ? 1 : -1),
+    );
+    setPauseRefresh(pauseCountRef.current > 0);
+  }, []);
+  // Soft-refresh so other phones/tabs see new bookings without a full reload.
+  useTeeSheetLiveRefresh({ paused: pauseRefresh });
+
   const playerCount = slots.reduce((sum, s) => sum + s.places.length, 0);
   const capacity = slots.reduce((sum, s) => sum + s.capacity, 0);
   const sponsorText = sponsor?.trim() || "";
@@ -201,6 +215,7 @@ export function TeeSheetGrid({
                             teeLabel={
                               showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
                             }
+                            onBookFormPaused={setBookFormPaused}
                           />
                         ) : (
                           <span className="teesheet-empty">—</span>
@@ -332,6 +347,7 @@ function EmptyCellBook({
   dateLabel,
   timeLabel,
   teeLabel,
+  onBookFormPaused,
 }: {
   dayId: string;
   slotId: string;
@@ -340,8 +356,11 @@ function EmptyCellBook({
   dateLabel?: string;
   timeLabel?: string;
   teeLabel?: string;
+  /** Pause live refresh while typing a name so the form is not remounted mid-entry. */
+  onBookFormPaused?: (paused: boolean) => void;
 }) {
   // Hooks must run unconditionally (no early returns above this block).
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [bookState, bookAction, booking] = useActionState(bookPlayerCell, null);
   const [finishState, finishAction, finishing] = useActionState(
@@ -349,14 +368,23 @@ function EmptyCellBook({
     null,
   );
 
+  const booked = Boolean(bookState && bookState.ok);
+  const finished = Boolean(finishState && finishState.ok);
+
   useEffect(() => {
     if (bookState?.ok && bookState.message) {
       rememberNotifyFlash(bookState.message);
+      // Pull filled cells (and other clients' updates) without a hard reload.
+      router.refresh();
     }
-  }, [bookState]);
+  }, [bookState, router]);
 
-  const booked = Boolean(bookState && bookState.ok);
-  const finished = Boolean(finishState && finishState.ok);
+  // Pause polling only while the name form is open (not after success UI).
+  useEffect(() => {
+    if (!(open && !booked)) return;
+    onBookFormPaused?.(true);
+    return () => onBookFormPaused?.(false);
+  }, [open, booked, onBookFormPaused]);
   const shareText =
     booked && dateLabel && timeLabel
       ? bookingShareMessage({
