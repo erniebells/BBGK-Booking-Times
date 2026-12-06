@@ -9,7 +9,7 @@ import {
 import { WhatsAppTeeSheetButton } from "@/components/WhatsAppTeeSheetButton";
 import type { TeeSheetJpegModel } from "@/lib/teesheet-jpeg-types";
 
-/** Edit / WhatsApp JPEG / Export (CSV) / Delete / Closed / Cancelled controls. */
+/** Edit / WhatsApp JPEG / Bookers / Export (CSV) / Delete / Closed / Cancelled. */
 export function AdminDayActions({
   dayId,
   status,
@@ -37,6 +37,14 @@ export function AdminDayActions({
         compact={compact}
         model={jpegModel}
       />
+      <a
+        href={`/api/admin/days/${dayId}/bookers`}
+        className={btn}
+        download
+        title="Download booker phone/WhatsApp, tee times, and names booked"
+      >
+        {compact ? "Bookers" : "Bookers (CSV)"}
+      </a>
       <a
         href={`/api/admin/days/${dayId}/export`}
         className={btn}
