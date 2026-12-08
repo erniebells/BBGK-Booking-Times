@@ -8,6 +8,9 @@ import { prisma } from "./prisma";
 import { getClubSettings } from "./club";
 import { writeAudit } from "./audit";
 import { PROVISIONAL_USER_ID } from "./auth";
+import { notifyAdminBookingAlert } from "./notify";
+import { formatClubDate, formatClubTimeHhMm } from "./slots";
+import { namesForSlot, OPEN_SEAT } from "./sheet-summary";
 
 export class BookingError extends Error {
   constructor(message: string) {
@@ -155,8 +158,75 @@ export async function bookEmptyPlace(params: {
           position: params.position,
         },
       });
+
+      // Best-effort admin WhatsApp — wrap around success; never fail the book.
+      try {
+        await fireAdminBookingWhatsApp({
+          slotId: params.slotId,
+          playerName: name,
+          ownerId: params.ownerId,
+        });
+      } catch (e) {
+        console.error(
+          "[booking] admin WhatsApp alert threw (booking kept):",
+          e,
+        );
+      }
+
       return booking;
     });
+}
+
+/**
+ * Load slot/day/booker and send WHATSAPP_NOTIFY_TO alert.
+ * Errors are logged inside notifyAdminBookingAlert; this helper also
+ * swallows load failures so booking flows stay green.
+ */
+async function fireAdminBookingWhatsApp(params: {
+  slotId: string;
+  playerName: string;
+  ownerId: string;
+}): Promise<void> {
+  const settings = await getClubSettings();
+  const slot = await prisma.teeSlot.findUnique({
+    where: { id: params.slotId },
+    include: {
+      day: { select: { date: true, format: true } },
+      places: {
+        where: { booking: { cancelledAt: null } },
+        orderBy: { position: "asc" },
+        include: {
+          booking: { select: { ownerId: true, cancelledAt: true } },
+        },
+      },
+    },
+  });
+  if (!slot?.day) {
+    console.warn(
+      `[booking] admin WhatsApp skip — slot not found id=${params.slotId}`,
+    );
+    return;
+  }
+
+  const owner = await prisma.user.findUnique({
+    where: { id: params.ownerId },
+    select: { name: true, email: true },
+  });
+  const bookerName = owner?.name?.trim() || owner?.email || null;
+  const dateLabel = formatClubDate(slot.day.date, settings.timezone);
+  const timeLabel = formatClubTimeHhMm(slot.startsAt, settings.timezone);
+  const shotgun = slot.day.format === "SHOTGUN";
+  const slotNames = namesForSlot(slot.places, OPEN_SEAT);
+
+  await notifyAdminBookingAlert({
+    dateLabel,
+    timeLabel,
+    teeNumber: slot.teeNumber,
+    shotgun,
+    playerName: params.playerName,
+    slotNames,
+    bookerName,
+  });
 }
 
 /** Legacy multi-name booking — kept for admin add-players form. */

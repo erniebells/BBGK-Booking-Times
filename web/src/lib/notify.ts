@@ -563,3 +563,102 @@ export function notifyHadRealDelivery(results: NotifyResult[]): boolean {
 export function notifyHadHardFailure(results: NotifyResult[]): boolean {
   return results.some((r) => r.mode === "error");
 }
+
+/** Destination for admin “every booking” WhatsApp alerts (E.164 or digits). */
+export function getWhatsAppNotifyTo(): string {
+  return env("WHATSAPP_NOTIFY_TO");
+}
+
+export type AdminBookingAlertParams = {
+  /** e.g. "Sat 6 Dec 2025" */
+  dateLabel: string;
+  /** e.g. "07:30" */
+  timeLabel: string;
+  teeNumber: number;
+  shotgun: boolean;
+  /** Name just written into the cell. */
+  playerName: string;
+  /** Full fourball roster after the book (empty seats as Open). */
+  slotNames: string[];
+  /** Login / owner who booked, when known. */
+  bookerName?: string | null;
+};
+
+/**
+ * Build free-form + Meta template body for Ernest’s booking alert.
+ * Pure — no I/O. Used by notifyAdminBookingAlert and unit tests.
+ */
+export function buildAdminBookingAlertMessage(
+  params: AdminBookingAlertParams,
+): { text: string; templateBody: WhatsAppTemplateBody; subject: string } {
+  const when = params.shotgun
+    ? `${params.dateLabel}, ${params.timeLabel} Tee ${params.teeNumber}`
+    : `${params.dateLabel}, ${params.timeLabel}`;
+  const roster = params.slotNames
+    .map((n, i) => `P${i + 1}: ${n}`)
+    .join(" · ");
+  const booker = params.bookerName?.trim() || "";
+  const lines = [
+    "BBGK booking",
+    when,
+    `Booked: ${params.playerName.trim()}`,
+    `Fourball: ${roster}`,
+  ];
+  if (booker) lines.push(`Booker: ${booker}`);
+  const text = lines.join("\n");
+  const templateBody: WhatsAppTemplateBody = {
+    param1: when,
+    param2: booker
+      ? `${roster} · Booker: ${booker} · Just booked: ${params.playerName.trim()}`
+      : `${roster} · Just booked: ${params.playerName.trim()}`,
+  };
+  return { text, templateBody, subject: "BBGK booking" };
+}
+
+/**
+ * Best-effort WhatsApp to WHATSAPP_NOTIFY_TO after a successful book.
+ * Reuses Meta/Twilio sendWhatsAppNotify. Never throws — booking must succeed
+ * even when Meta is blocked (e.g. 5258005) or env is unset.
+ */
+export async function notifyAdminBookingAlert(
+  params: AdminBookingAlertParams,
+): Promise<NotifyResult> {
+  try {
+    const to = getWhatsAppNotifyTo();
+    if (!to) {
+      console.info(
+        "[notify:admin-booking] WHATSAPP_NOTIFY_TO unset — skip admin booking alert",
+      );
+      return {
+        channel: "whatsapp",
+        mode: "skipped",
+        detail:
+          "WHATSAPP_NOTIFY_TO unset — no admin booking WhatsApp. Set it in web/.env (e.g. +27824699241).",
+      };
+    }
+
+    const { text, templateBody, subject } =
+      buildAdminBookingAlertMessage(params);
+    console.info(
+      `[notify:admin-booking] Sending booking alert to=${to} when=${templateBody.param1} booked=${params.playerName}`,
+    );
+    const result = await sendWhatsAppNotify({
+      to,
+      subject,
+      text,
+      templateBody,
+    });
+    console.info(
+      `[notify:admin-booking] result mode=${result.mode} ${result.detail.slice(0, 240)}`,
+    );
+    return result;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error(`[notify:admin-booking] unexpected failure: ${msg}`, e);
+    return {
+      channel: "whatsapp",
+      mode: "error",
+      detail: `Admin booking WhatsApp failed (booking still saved): ${msg}`,
+    };
+  }
+}
