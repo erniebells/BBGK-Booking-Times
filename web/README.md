@@ -57,7 +57,7 @@ Seed demo player: `member@demo.golf` / last 4 of SA ID `8001015009087` → **908
 
 - **Type of play**: Tee Times (normal) or Shotgun. Sheet shows **Format of play** label + Notes under the date with the sheet name.
 - **Tee Times**: Date, Sponsor, first start + slot count (10 min, Tee 1). Grid: TIME \| Player 1–4.
-- **Shotgun**: Date, Sponsor, one shared start time. Auto slots: Tee 1×3 (start/+10/+20), Tees 6 & 9×1 (start only), Tees 2–5 & 7–8×2 (start/+10). Rows ordered **tee then time** (17 rows). Grid: TIME \| TEE \| Player 1–4.
+- **Shotgun**: Date, Sponsor, **Wave 1** and **Wave 2** start times (Wave 2 defaults to Wave 1 + 12 minutes). Auto slots: every tee gets Wave 1; Tees 1–5 and 7–8 also get Wave 2; **Tees 6 and 9 are Wave 1 only**. Rows ordered **tee then time** (16 rows). Grid: TIME \| TEE \| Player 1–4.
 - Chosen **Date** is stored as a club calendar day (noon UTC anchor) so it displays as the same day after save.
 
 **Clone / Export / Delete / Closed / Cancelled:** Admin list and day detail. Clone opens the create form prefilled (Date / Sponsor / Type of play editable) as a new **draft** (no bookings copied). **Export** downloads `teesheet-YYYY-MM-DD.csv` (UTF-8 CSV for Google Sheets) with date, type, tee, time, player places, and booking owner contact when present.

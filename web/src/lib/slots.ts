@@ -188,28 +188,49 @@ export interface ShotgunSlotSpec {
   startTime: string;
 }
 
+/** Minutes between shotgun wave 1 and wave 2 (club default). */
+export const SHOTGUN_WAVE_INTERVAL_MINUTES = 12;
+
 /**
- * Classic shotgun from one shared start time:
- * - Tee 1: 3 slots (start, +10, +20)
- * - Tees 6 and 9: 1 slot each (start only)
- * - Tees 2–5 and 7–8: 2 slots each (start, +10)
- * Rows ordered by tee, then time (Tee 1's three times, then Tee 2, …).
+ * Classic shotgun from two waves:
+ * - Wave 1: every tee (1–9) at wave-1 start
+ * - Wave 2: every tee except Tee 6 and Tee 9 at wave-2 start (default wave1 + 12)
+ * Rows ordered by tee, then time.
  */
 export function shotgunWavesForTee(teeNumber: number): number {
-  if (teeNumber === 1) return 3;
   if (teeNumber === 6 || teeNumber === 9) return 1;
   return 2;
 }
 
-export function generateDefaultShotgunSlots(startTime: string): ShotgunSlotSpec[] {
-  const start = parseTimeToMinutes(startTime);
+/** Add minutes to an HH:MM wall clock (may cross midnight). */
+export function addMinutesToHhMm(timeHhMm: string, minutes: number): string {
+  const total = parseTimeToMinutes(timeHhMm) + minutes;
+  const normalized = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
+  return minutesToTime(normalized);
+}
+
+export function generateDefaultShotgunSlots(
+  wave1StartTime: string,
+  wave2StartTime?: string,
+): ShotgunSlotSpec[] {
+  const wave1 = parseTimeToMinutes(wave1StartTime);
+  const wave2Time =
+    wave2StartTime?.trim() ||
+    minutesToTime(wave1 + SHOTGUN_WAVE_INTERVAL_MINUTES);
+  const wave2 = parseTimeToMinutes(wave2Time);
+  if (wave2 <= wave1) {
+    throw new Error("Wave 2 start must be after Wave 1 start.");
+  }
   const slots: ShotgunSlotSpec[] = [];
   for (let tee = 1; tee <= 9; tee++) {
-    const waves = shotgunWavesForTee(tee);
-    for (let wave = 0; wave < waves; wave++) {
+    slots.push({
+      teeNumber: tee,
+      startTime: minutesToTime(wave1),
+    });
+    if (shotgunWavesForTee(tee) >= 2) {
       slots.push({
         teeNumber: tee,
-        startTime: minutesToTime(start + wave * 10),
+        startTime: minutesToTime(wave2),
       });
     }
   }

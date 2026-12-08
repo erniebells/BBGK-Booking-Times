@@ -53,34 +53,42 @@ describe("parseClubDateInput / formatClubDate", () => {
 });
 
 describe("generateDefaultShotgunSlots", () => {
-  it("uses 3 on Tee 1, 1 on Tees 6 & 9, 2 on other tees, ordered tee then time", () => {
+  it("gives every tee wave 1, wave 2 (+12) on all except Tees 6 & 9", () => {
     const slots = generateDefaultShotgunSlots("10:30");
-    expect(slots).toHaveLength(17);
-    expect(slots.filter((s) => s.teeNumber === 1)).toHaveLength(3);
+    expect(slots).toHaveLength(16);
+    expect(slots.filter((s) => s.teeNumber === 1)).toHaveLength(2);
     expect(slots.filter((s) => s.teeNumber === 6)).toHaveLength(1);
     expect(slots.filter((s) => s.teeNumber === 9)).toHaveLength(1);
     for (const tee of [2, 3, 4, 5, 7, 8]) {
       expect(slots.filter((s) => s.teeNumber === tee)).toHaveLength(2);
     }
     expect(slots.filter((s) => s.startTime === "10:30")).toHaveLength(9);
+    expect(slots.filter((s) => s.startTime === "10:42")).toHaveLength(7);
     expect(slots.map((s) => `Tee ${s.teeNumber} ${s.startTime}`)).toEqual([
       "Tee 1 10:30",
-      "Tee 1 10:40",
-      "Tee 1 10:50",
+      "Tee 1 10:42",
       "Tee 2 10:30",
-      "Tee 2 10:40",
+      "Tee 2 10:42",
       "Tee 3 10:30",
-      "Tee 3 10:40",
+      "Tee 3 10:42",
       "Tee 4 10:30",
-      "Tee 4 10:40",
+      "Tee 4 10:42",
       "Tee 5 10:30",
-      "Tee 5 10:40",
+      "Tee 5 10:42",
       "Tee 6 10:30",
       "Tee 7 10:30",
-      "Tee 7 10:40",
+      "Tee 7 10:42",
       "Tee 8 10:30",
-      "Tee 8 10:40",
+      "Tee 8 10:42",
       "Tee 9 10:30",
+    ]);
+  });
+
+  it("accepts an explicit wave-2 start time", () => {
+    const slots = generateDefaultShotgunSlots("10:30", "10:45");
+    expect(slots.filter((s) => s.startTime === "10:45")).toHaveLength(7);
+    expect(slots.filter((s) => s.teeNumber === 6)).toEqual([
+      { teeNumber: 6, startTime: "10:30" },
     ]);
   });
 });

@@ -3,6 +3,12 @@
 import { useActionState, useState } from "react";
 import { createPlayingDay, previewSlots } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
+import {
+  SHOTGUN_WAVE_INTERVAL_MINUTES,
+  addMinutesToHhMm,
+} from "@/lib/slots";
+
+const DEFAULT_WAVE1 = "10:30";
 
 export function NewPlayingDayForm() {
   const [createState, createAction, creating] = useActionState(
@@ -10,8 +16,24 @@ export function NewPlayingDayForm() {
     null,
   );
   const [format, setFormat] = useState<"TEE_TIMES" | "SHOTGUN">("TEE_TIMES");
+  const [wave1, setWave1] = useState(DEFAULT_WAVE1);
+  const [wave2, setWave2] = useState(
+    addMinutesToHhMm(DEFAULT_WAVE1, SHOTGUN_WAVE_INTERVAL_MINUTES),
+  );
+  const [wave2Touched, setWave2Touched] = useState(false);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+
+  function onWave1Change(value: string) {
+    setWave1(value);
+    if (!wave2Touched) {
+      try {
+        setWave2(addMinutesToHhMm(value, SHOTGUN_WAVE_INTERVAL_MINUTES));
+      } catch {
+        // Keep prior wave 2 while wave 1 is incomplete / invalid.
+      }
+    }
+  }
 
   async function onPreview(formData: FormData) {
     setPreviewError(null);
@@ -87,15 +109,33 @@ export function NewPlayingDayForm() {
           </div>
         ) : (
           <div className="grid gap-3">
-            <label>
-              Start time (everyone starts together)
-              <input name="firstTeeTime" required defaultValue="10:30" />
-            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>
+                Wave 1 start time (all tees)
+                <input
+                  name="firstTeeTime"
+                  required
+                  value={wave1}
+                  onChange={(e) => onWave1Change(e.target.value)}
+                />
+              </label>
+              <label>
+                Wave 2 start time (all tees except 6 &amp; 9)
+                <input
+                  name="secondTeeTime"
+                  required
+                  value={wave2}
+                  onChange={(e) => {
+                    setWave2Touched(true);
+                    setWave2(e.target.value);
+                  }}
+                />
+              </label>
+            </div>
             <p className="text-sm text-emerald-950/70">
-              Shotgun builds automatically: <strong>3 slots on Tee 1</strong>{" "}
-              (start, +10, +20), <strong>1 slot on Tees 6 and 9</strong> (start
-              only), and <strong>2 slots on Tees 2–5 and 7–8</strong> (start,
-              +10). No per-tee counts to enter.
+              Wave 2 defaults to Wave 1 + {SHOTGUN_WAVE_INTERVAL_MINUTES}{" "}
+              minutes. <strong>Tees 6 and 9</strong> get Wave 1 only; every
+              other tee gets both waves (16 rows).
             </p>
           </div>
         )}
