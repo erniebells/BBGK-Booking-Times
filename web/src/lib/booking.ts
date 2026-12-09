@@ -9,6 +9,7 @@ import { getClubSettings } from "./club";
 import { writeAudit } from "./audit";
 import { PROVISIONAL_USER_ID } from "./auth";
 import { notifyAdminBookingAlert } from "./notify";
+import { normalizePlayerNameKey } from "./player-name";
 import { formatClubDate, formatClubTimeHhMm } from "./slots";
 import { namesForSlot, OPEN_SEAT } from "./sheet-summary";
 
@@ -114,22 +115,59 @@ export async function bookEmptyPlace(params: {
         );
       }
 
-      // Same player name already on this day/sheet → double booking.
-      const sameNameOnDay = await tx.bookingPlace.findFirst({
-        where: {
-          slot: { dayId: slot.dayId },
-          booking: { cancelledAt: null },
-          playerName: { equals: name, mode: "insensitive" },
-        },
-        select: { id: true },
-      });
-      if (sameNameOnDay) {
-        throw new BookingError(
-          "Already booked / double booking not allowed.",
-        );
+      // Member rules (admin bypasses): one fourball line + no duplicate names.
+      if (!params.asAdmin) {
+        // One four-ball = one tee line (slot). Extra places on that same slot OK.
+        const otherSlotSameDay = await tx.bookingPlace.findFirst({
+          where: {
+            slot: { dayId: slot.dayId },
+            booking: { cancelledAt: null, ownerId: params.ownerId },
+            NOT: { slotId: slot.id },
+          },
+          select: { id: true },
+        });
+        if (otherSlotSameDay) {
+          throw new BookingError(
+            "Members may book only one fourball (one tee line) per day.",
+          );
+        }
+
+        // Same player name already on this day/sheet → duplicate / double booking.
+        // Keep Prisma insensitive match, then wrap with normalized key check so
+        // collapsed whitespace also counts as the same name.
+        const sameNameOnDay = await tx.bookingPlace.findFirst({
+          where: {
+            slot: { dayId: slot.dayId },
+            booking: { cancelledAt: null },
+            playerName: { equals: name, mode: "insensitive" },
+          },
+          select: { id: true },
+        });
+        if (sameNameOnDay) {
+          throw new BookingError(
+            "Already booked / double booking not allowed.",
+          );
+        }
+        const nameKey = normalizePlayerNameKey(name);
+        const dayPlaces = await tx.bookingPlace.findMany({
+          where: {
+            slot: { dayId: slot.dayId },
+            booking: { cancelledAt: null },
+          },
+          select: { playerName: true },
+        });
+        if (
+          dayPlaces.some(
+            (p) => normalizePlayerNameKey(p.playerName) === nameKey,
+          )
+        ) {
+          throw new BookingError(
+            "Already booked / double booking not allowed.",
+          );
+        }
       }
 
-      return tx.booking.create({
+      const booking = await tx.booking.create({
         data: {
           reference: bookingReference(),
           ownerId: params.ownerId,
@@ -145,8 +183,10 @@ export async function bookEmptyPlace(params: {
         },
         include: { places: true },
       });
+      return { booking, dayId: slot.dayId };
     })
-    .then(async (booking) => {
+    .then(async ({ booking, dayId }) => {
+      const place = booking.places[0];
       await writeAudit({
         actorId: params.actorId ?? params.ownerId,
         action: "booking.place_create",
@@ -154,8 +194,12 @@ export async function bookEmptyPlace(params: {
         entityId: booking.id,
         metadata: {
           reference: booking.reference,
+          dayId,
           slotId: params.slotId,
           position: params.position,
+          playerName: place?.playerName ?? name,
+          placeId: place?.id ?? null,
+          asAdmin: !!params.asAdmin,
         },
       });
 
@@ -318,6 +362,10 @@ export async function cancelBooking(params: {
         }
       }
 
+      const playerNames = booking.places.map((p) => p.playerName);
+      const dayId = booking.places[0]?.slot.dayId ?? null;
+      const slotIds = [...new Set(booking.places.map((p) => p.slotId))];
+
       const updated = await tx.booking.update({
         where: { id: booking.id },
         data: { cancelledAt: now },
@@ -325,15 +373,27 @@ export async function cancelBooking(params: {
 
       await tx.bookingPlace.deleteMany({ where: { bookingId: booking.id } });
 
-      return { updated, reference: booking.reference };
+      return {
+        updated,
+        reference: booking.reference,
+        playerNames,
+        dayId,
+        slotIds,
+      };
     })
-    .then(async ({ updated, reference }) => {
+    .then(async ({ updated, reference, playerNames, dayId, slotIds }) => {
       await writeAudit({
         actorId: params.actorId,
         action: "booking.cancel",
         entityType: "Booking",
         entityId: updated.id,
-        metadata: { reference, asAdmin: !!params.asAdmin },
+        metadata: {
+          reference,
+          asAdmin: !!params.asAdmin,
+          playerNames,
+          dayId,
+          slotIds,
+        },
       });
       return updated;
     });
@@ -348,10 +408,23 @@ export async function adminClearPlace(params: {
     .$transaction(async (tx) => {
       const place = await tx.bookingPlace.findUnique({
         where: { id: params.placeId },
-        include: { booking: true },
+        include: {
+          booking: true,
+          slot: { select: { dayId: true, startsAt: true, teeNumber: true } },
+        },
       });
       if (!place) throw new BookingError("Place not found.");
       const bookingId = place.bookingId;
+      const snapshot = {
+        bookingId,
+        placeId: place.id,
+        playerName: place.playerName,
+        position: place.position,
+        slotId: place.slotId,
+        dayId: place.slot.dayId,
+        teeNumber: place.slot.teeNumber,
+        reference: place.booking.reference,
+      };
       await tx.bookingPlace.delete({ where: { id: place.id } });
       const remaining = await tx.bookingPlace.count({ where: { bookingId } });
       if (remaining === 0) {
@@ -360,7 +433,7 @@ export async function adminClearPlace(params: {
           data: { cancelledAt: new Date() },
         });
       }
-      return { bookingId, placeId: place.id };
+      return snapshot;
     })
     .then(async (result) => {
       await writeAudit({
@@ -368,7 +441,15 @@ export async function adminClearPlace(params: {
         action: "booking.place_clear",
         entityType: "BookingPlace",
         entityId: result.placeId,
-        metadata: { bookingId: result.bookingId },
+        metadata: {
+          bookingId: result.bookingId,
+          playerName: result.playerName,
+          position: result.position,
+          slotId: result.slotId,
+          dayId: result.dayId,
+          teeNumber: result.teeNumber,
+          reference: result.reference,
+        },
       });
       return result;
     });

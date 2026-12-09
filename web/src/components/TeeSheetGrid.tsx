@@ -145,9 +145,9 @@ export function TeeSheetGrid({
 
       {duplicateNames.size > 0 ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-          Double booking: the same player name appears more than once on this
-          sheet (highlighted in red). New bookings with a duplicate name are
-          blocked.
+          Duplicate: the same player name appears more than once on this sheet
+          (highlighted in red). Members cannot book a duplicate name; existing
+          duplicates stay marked until cleared.
         </p>
       ) : null}
 
@@ -301,12 +301,16 @@ function FilledCell({
   return (
     <div
       className={`teesheet-filled${doubleBooked ? " teesheet-filled-double" : ""}`}
-      title={doubleBooked ? "Double booking — same name appears more than once on this sheet" : undefined}
+      title={
+        doubleBooked
+          ? "Duplicate — same name appears more than once on this sheet"
+          : undefined
+      }
     >
       <span>{name}</span>
       {doubleBooked ? (
-        <span className="teesheet-double-badge" aria-label="Double booking">
-          double booking
+        <span className="teesheet-double-badge" aria-label="Duplicate">
+          duplicate
         </span>
       ) : null}
       {isAdmin ? <ClearButton placeId={placeId} /> : null}

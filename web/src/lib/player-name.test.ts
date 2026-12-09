@@ -28,4 +28,12 @@ describe("findDuplicatePlayerNameKeys", () => {
       ]).size,
     ).toBe(0);
   });
+
+  it("collapses inner whitespace when matching", () => {
+    const dupes = findDuplicatePlayerNameKeys([
+      { playerName: "Ernest  Roux" },
+      { playerName: "Ernest Roux" },
+    ]);
+    expect([...dupes]).toEqual(["ernest roux"]);
+  });
 });

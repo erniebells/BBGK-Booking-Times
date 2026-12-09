@@ -2,9 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatClubDate } from "@/lib/slots";
+import { formatClubDate, formatClubDateTime } from "@/lib/slots";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePastPlayingDays } from "@/lib/playing-days";
+import {
+  formatAuditPlayerSummary,
+  parseAuditMetadata,
+} from "@/lib/audit-format";
 
 export default async function AdminHomePage() {
   const session = await auth();
@@ -68,12 +72,18 @@ export default async function AdminHomePage() {
       <section className="card-stack">
         <h2 className="font-display text-xl">Recent activity</h2>
         <ul className="grid gap-1 text-sm text-emerald-950/70">
-          {recentAudit.map((a) => (
-            <li key={a.id}>
-              {a.action} · {a.actor?.name ?? "system"} ·{" "}
-              {a.createdAt.toISOString()}
-            </li>
-          ))}
+          {recentAudit.map((a) => {
+            const players = formatAuditPlayerSummary(
+              parseAuditMetadata(a.metadata),
+            );
+            return (
+              <li key={a.id}>
+                {a.action}
+                {players ? ` · ${players}` : ""} · {a.actor?.name ?? "system"} ·{" "}
+                {formatClubDateTime(a.createdAt)}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>
