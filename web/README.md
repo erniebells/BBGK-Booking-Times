@@ -72,9 +72,12 @@ Unset providers → message logged to the app console (dev-friendly). Set in `we
 |---------|----------|
 | **SMTP email** | `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASS`, **`FROM_EMAIL` (required)** |
 | **Meta WhatsApp** | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, plus **`WHATSAPP_TEMPLATE_NAME`** / `WHATSAPP_TEMPLATE_LANG` for outside-24h sends (name must match an Active WABA template, e.g. `bbgk_booking`) |
+| **Admin booking alert** | **`WHATSAPP_NOTIFY_TO`** (E.164, e.g. `+27824699241`) — WhatsApp Ernest on every successful book; best-effort (book still saves if Meta fails) |
 | **Twilio WhatsApp** | `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_WHATSAPP_FROM` (e.g. `whatsapp:+14155238886`) |
 
 Meta free-form text only works inside the **24h** window; booking confirms almost always need an approved **template**. Numbers are sent as digits only (`2782…`, no `+` / `whatsapp:`). See `web/.env.example`.
+
+**Admin alert** reuses the same Meta/Twilio send path. Message includes day/date, tee/time, fourball names, and booker when known. Logs use `[notify:admin-booking]`. If Meta still returns **5258005 / API access blocked**, the hook + logs are in place; delivery resumes when Meta unblocks.
 
 **Email** gets the full day sheet. **WhatsApp template** uses two body params (default `WHATSAPP_TEMPLATE_BODY_PARAMS=2`):
 
@@ -102,7 +105,7 @@ docker compose exec app printenv | grep -E '^(SMTP_|FROM_EMAIL|WHATSAPP_|TWILIO_
 docker compose logs app --tail 200 | grep -E '\[notify'
 ```
 
-Look for `sendBookingConfirmation`, `Sending via SMTP`, `TEMPLATE` / `TEXT`, `{{1}}=`, and any `Failed` / `template failed` / `SMTP_HOST unset` / `FROM_EMAIL`.
+Look for `sendBookingConfirmation`, `admin-booking`, `Sending via SMTP`, `TEMPLATE` / `TEXT`, `{{1}}=`, and any `Failed` / `template failed` / `SMTP_HOST unset` / `FROM_EMAIL` / `WHATSAPP_NOTIFY_TO unset`.
 
 Minimal Meta Graph smoke (replace TOKEN / PHONE_ID / TO_DIGITS; use a template outside 24h):
 

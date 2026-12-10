@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { metaWhatsAppErrorHint, normalizeWhatsAppDigits } from "./notify";
+import {
+  buildAdminBookingAlertMessage,
+  metaWhatsAppErrorHint,
+  normalizeWhatsAppDigits,
+} from "./notify";
 
 describe("normalizeWhatsAppDigits", () => {
   it("converts SA local mobile to E.164 digits", () => {
@@ -36,5 +40,41 @@ describe("metaWhatsAppErrorHint", () => {
 
   it("returns empty for unrelated errors", () => {
     expect(metaWhatsAppErrorHint('{"error":{"code":132001}}')).toBe("");
+  });
+});
+
+describe("buildAdminBookingAlertMessage", () => {
+  it("includes date, time, roster, and booker", () => {
+    const msg = buildAdminBookingAlertMessage({
+      dateLabel: "Sat 6 Dec 2025",
+      timeLabel: "07:30",
+      teeNumber: 1,
+      shotgun: false,
+      playerName: "Alice",
+      slotNames: ["Alice", "Bob", "Open", "Open"],
+      bookerName: "Charlie Booker",
+    });
+    expect(msg.subject).toBe("BBGK booking");
+    expect(msg.text).toContain("Sat 6 Dec 2025, 07:30");
+    expect(msg.text).toContain("Booked: Alice");
+    expect(msg.text).toContain("P1: Alice · P2: Bob · P3: Open · P4: Open");
+    expect(msg.text).toContain("Booker: Charlie Booker");
+    expect(msg.templateBody.param1).toBe("Sat 6 Dec 2025, 07:30");
+    expect(msg.templateBody.param2).toMatch(/Booker: Charlie Booker/);
+    expect(msg.templateBody.param2).toMatch(/Just booked: Alice/);
+  });
+
+  it("includes tee number for shotgun", () => {
+    const msg = buildAdminBookingAlertMessage({
+      dateLabel: "Sun 7 Dec 2025",
+      timeLabel: "08:00",
+      teeNumber: 6,
+      shotgun: true,
+      playerName: "Dana",
+      slotNames: ["Dana", "Open", "Open", "Open"],
+      bookerName: null,
+    });
+    expect(msg.templateBody.param1).toBe("Sun 7 Dec 2025, 08:00 Tee 6");
+    expect(msg.text).not.toContain("Booker:");
   });
 });
