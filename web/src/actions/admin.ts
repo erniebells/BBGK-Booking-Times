@@ -55,8 +55,12 @@ export async function previewSlots(formData: FormData): Promise<
   try {
     const format = resolveFormat(sheetFormat);
     if (format === PlayingDayFormat.SHOTGUN) {
-      const start = String(formData.get("firstTeeTime") ?? "10:30");
-      const slots = generateDefaultShotgunSlots(start);
+      const wave1 = String(formData.get("firstTeeTime") ?? "10:30");
+      const wave2Raw = String(formData.get("secondTeeTime") ?? "").trim();
+      const slots = generateDefaultShotgunSlots(
+        wave1,
+        wave2Raw || undefined,
+      );
       return {
         ok: true,
         rows: slots.map((s) => `${s.startTime} · Tee ${s.teeNumber}`),
@@ -206,10 +210,14 @@ export async function createPlayingDay(
   try {
     if (format === PlayingDayFormat.SHOTGUN) {
       firstTeeTime = String(formData.get("firstTeeTime") ?? "10:30");
-      const slots = generateDefaultShotgunSlots(firstTeeTime);
+      const wave2Raw = String(formData.get("secondTeeTime") ?? "").trim();
+      const slots = generateDefaultShotgunSlots(
+        firstTeeTime,
+        wave2Raw || undefined,
+      );
       const mins = slots.map((s) => parseTimeToMinutes(s.startTime));
       lastTeeTime = minutesToTime(Math.max(...mins));
-      intervalMinutes = 10;
+      intervalMinutes = 12;
       slotCreates = slots.map((s) => ({
         startsAt: combineDateAndTimeUtc(date, s.startTime, settings.timezone),
         capacity: 4,

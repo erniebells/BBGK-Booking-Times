@@ -126,10 +126,11 @@ async function main() {
         format: PlayingDayFormat.SHOTGUN,
         formatLabel: "Shotgun",
         sponsor: "Demo Sponsor",
-        notes: "Seeded shotgun — Tee 1×3, Tees 6 & 9×1, other tees ×2 from one start.",
+        notes:
+          "Seeded shotgun — Wave 1 all tees; Wave 2 (+12) all except Tees 6 & 9.",
         firstTeeTime: "10:30",
-        lastTeeTime: "10:50",
-        intervalMinutes: 10,
+        lastTeeTime: "10:42",
+        intervalMinutes: 12,
         status: PlayingDayStatus.PUBLISHED,
         slots: {
           create: slots.map((s) => ({
