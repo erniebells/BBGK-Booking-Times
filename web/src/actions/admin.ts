@@ -161,6 +161,7 @@ export async function updatePlayingDayDetails(
     entityType: "PlayingDay",
     entityId: day.id,
     metadata: {
+      dayId: day.id,
       title,
       date: parsed.data.date,
       sponsor,
@@ -277,6 +278,7 @@ export async function createPlayingDay(
     entityType: "PlayingDay",
     entityId: day.id,
     metadata: {
+      dayId: day.id,
       title: day.title,
       date: parsed.data.date,
       format,
@@ -303,6 +305,7 @@ export async function setPlayingDayStatus(
     action: `playing_day.${status.toLowerCase()}`,
     entityType: "PlayingDay",
     entityId: day.id,
+    metadata: { dayId: day.id, status },
   });
   revalidatePath("/admin");
   revalidatePath(`/admin/days/${dayId}`);
@@ -338,13 +341,18 @@ export async function deletePlayingDay(dayId: string): Promise<ActionResult> {
   if (!day) return { ok: false, error: "Tee sheet not found." };
 
   const slotIds = day.slots.map((s) => s.id);
+  const placesBefore =
+    slotIds.length > 0
+      ? await prisma.bookingPlace.findMany({
+          where: { slotId: { in: slotIds } },
+          select: { bookingId: true, playerName: true },
+        })
+      : [];
+  const playerNames = placesBefore.map((p) => p.playerName);
+
   await prisma.$transaction(async (tx) => {
     if (slotIds.length > 0) {
-      const places = await tx.bookingPlace.findMany({
-        where: { slotId: { in: slotIds } },
-        select: { bookingId: true },
-      });
-      const bookingIds = [...new Set(places.map((p) => p.bookingId))];
+      const bookingIds = [...new Set(placesBefore.map((p) => p.bookingId))];
       await tx.bookingPlace.deleteMany({
         where: { slotId: { in: slotIds } },
       });
@@ -360,7 +368,7 @@ export async function deletePlayingDay(dayId: string): Promise<ActionResult> {
     action: "playing_day.delete",
     entityType: "PlayingDay",
     entityId: dayId,
-    metadata: { title: day.title },
+    metadata: { dayId, title: day.title, playerNames },
   });
 
   revalidatePath("/admin");
@@ -508,6 +516,11 @@ export async function updatePlayingDayTimes(
 
   const settings = await getClubSettings();
 
+  const clearedPlayerNames =
+    hasBookings && confirm
+      ? day.slots.flatMap((s) => s.places.map((p) => p.playerName))
+      : [];
+
   await prisma.$transaction(async (tx) => {
     if (hasBookings && confirm) {
       // Remove active places/bookings so slots can be regenerated.
@@ -547,7 +560,11 @@ export async function updatePlayingDayTimes(
     action: "playing_day.regenerate_slots",
     entityType: "PlayingDay",
     entityId: dayId,
-    metadata: { clearedBookings: hasBookings && confirm },
+    metadata: {
+      dayId,
+      clearedBookings: hasBookings && confirm,
+      playerNames: clearedPlayerNames,
+    },
   });
 
   revalidatePath("/admin", "layout");

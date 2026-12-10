@@ -33,6 +33,9 @@ export default async function DayDetailPage({
           places: {
             where: { booking: { cancelledAt: null } },
             orderBy: { position: "asc" },
+            include: {
+              booking: { select: { ownerId: true } },
+            },
           },
         },
       },
@@ -63,6 +66,16 @@ export default async function DayDetailPage({
     day.formatLabel ||
     (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
 
+  const slots = day.slots.map((slot) => ({
+    ...slot,
+    places: slot.places.map((p) => ({
+      id: p.id,
+      position: p.position,
+      playerName: p.playerName,
+      ownerId: p.booking.ownerId,
+    })),
+  }));
+
   return (
     <div className="card-stack">
       <Link href="/days" className="text-sm text-emerald-800 underline">
@@ -77,9 +90,10 @@ export default async function DayDetailPage({
         formatLabel={formatOfPlay}
         notes={day.notes}
         showTeeColumn={showTee}
-        slots={day.slots}
+        slots={slots}
         canBook={allowBook || isAdmin}
         isAdmin={isAdmin}
+        currentUserId={session.user.id}
         defaultPlayerName=""
         viewOnlyReason={
           allowBook || isAdmin
