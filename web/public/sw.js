@@ -1,5 +1,5 @@
 /* BBGK Bookings — offline shell service worker */
-const CACHE = "bbgk-shell-v1";
+const CACHE = "bbgk-shell-v2";
 const SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -16,12 +16,31 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function isAppRouterDataRequest(req, url) {
+  // Next.js soft navigations / router.refresh() must always hit the network.
+  if (req.headers.get("RSC") === "1") return true;
+  if (req.headers.get("Next-Router-State-Tree")) return true;
+  if (req.headers.get("Next-Router-Prefetch")) return true;
+  if (url.pathname.startsWith("/_next/")) return true;
+  return false;
+}
+
+function isStaticAsset(url) {
+  return (
+    url.pathname === "/manifest.webmanifest" ||
+    /\.(?:js|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map)$/i.test(url.pathname)
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Let the browser handle RSC / flight refreshes — never cache-first these.
+  if (isAppRouterDataRequest(req, url)) return;
 
   // Navigation: network first, offline offline page
   if (req.mode === "navigate") {
@@ -40,7 +59,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: cache falling back to network
+  // Only cache-first known static assets (not HTML/API/RSC).
+  if (!isStaticAsset(url)) return;
+
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetched = fetch(req)
