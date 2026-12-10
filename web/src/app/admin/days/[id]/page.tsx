@@ -36,6 +36,9 @@ export default async function AdminDayPage({
           places: {
             where: { booking: { cancelledAt: null } },
             orderBy: { position: "asc" },
+            include: {
+              booking: { select: { ownerId: true } },
+            },
           },
         },
       },
@@ -115,9 +118,18 @@ export default async function AdminDayPage({
         formatLabel={formatOfPlay}
         notes={day.notes}
         showTeeColumn={day.format === "SHOTGUN"}
-        slots={day.slots}
+        slots={day.slots.map((slot) => ({
+          ...slot,
+          places: slot.places.map((p) => ({
+            id: p.id,
+            position: p.position,
+            playerName: p.playerName,
+            ownerId: p.booking.ownerId,
+          })),
+        }))}
         canBook={true}
         isAdmin={true}
+        currentUserId={session.user.id}
         defaultPlayerName=""
         viewOnlyReason={null}
       />

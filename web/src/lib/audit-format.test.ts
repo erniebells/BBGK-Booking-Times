@@ -26,6 +26,15 @@ describe("formatAuditPlayerSummary", () => {
     ).toBe("Ernest");
   });
 
+  it("shows rename as old → new", () => {
+    expect(
+      formatAuditPlayerSummary({
+        oldPlayerName: "Alice",
+        playerName: "Alicia",
+      }),
+    ).toBe("Alice → Alicia");
+  });
+
   it("joins playerNames", () => {
     expect(
       formatAuditPlayerSummary({ playerNames: ["A", "B", ""] }),

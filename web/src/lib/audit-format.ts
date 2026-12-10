@@ -21,6 +21,16 @@ export function formatAuditPlayerSummary(
 ): string | null {
   if (!metadata) return null;
   const single = metadata.playerName;
+  const oldName = metadata.oldPlayerName;
+  if (
+    typeof single === "string" &&
+    single.trim() &&
+    typeof oldName === "string" &&
+    oldName.trim() &&
+    oldName.trim() !== single.trim()
+  ) {
+    return `${oldName.trim()} → ${single.trim()}`;
+  }
   if (typeof single === "string" && single.trim()) return single.trim();
   const many = metadata.playerNames;
   if (Array.isArray(many)) {

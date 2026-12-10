@@ -7,6 +7,8 @@ import {
   adminClearPlace,
   bookEmptyPlace,
   cancelBooking,
+  clearBookingPlace,
+  updateBookingPlaceName,
 } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
 import {
@@ -264,22 +266,62 @@ export async function cancelMyBooking(
   }
 }
 
-export async function adminClearPlayerCell(
-  placeId: string,
-): Promise<ActionResult> {
+/** Clear a player cell — admin any, member only own bookings. */
+export async function clearPlayerCell(placeId: string): Promise<ActionResult> {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
-    return { ok: false, error: "Admin only." };
-  }
+  if (!session?.user) return { ok: false, error: "Sign in required." };
+  const asAdmin = session.user.role === "ADMIN";
   try {
-    await adminClearPlace({ placeId, actorId: session.user.id });
+    if (asAdmin) {
+      await adminClearPlace({ placeId, actorId: session.user.id });
+    } else {
+      await clearBookingPlace({
+        placeId,
+        actorId: session.user.id,
+        asAdmin: false,
+      });
+    }
     revalidatePath("/admin", "layout");
     revalidatePath("/days", "layout");
+    revalidatePath("/bookings");
     return { ok: true, message: "Player cell cleared." };
   } catch (e) {
     return {
       ok: false,
       error: e instanceof BookingError ? e.message : "Could not clear.",
+    };
+  }
+}
+
+/** @deprecated Prefer clearPlayerCell — kept for older admin UI call sites. */
+export async function adminClearPlayerCell(
+  placeId: string,
+): Promise<ActionResult> {
+  return clearPlayerCell(placeId);
+}
+
+/** Rename a player cell — admin any, member only own bookings. */
+export async function updatePlayerCell(
+  placeId: string,
+  playerName: string,
+): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.user) return { ok: false, error: "Sign in required." };
+  try {
+    await updateBookingPlaceName({
+      placeId,
+      playerName,
+      actorId: session.user.id,
+      asAdmin: session.user.role === "ADMIN",
+    });
+    revalidatePath("/admin", "layout");
+    revalidatePath("/days", "layout");
+    revalidatePath("/bookings");
+    return { ok: true, message: "Player name updated." };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof BookingError ? e.message : "Could not update name.",
     };
   }
 }
