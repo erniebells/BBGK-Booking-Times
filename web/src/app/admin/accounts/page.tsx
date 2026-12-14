@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { adminResetPlayerProfile } from "@/actions/auth";
+import { adminResetPlayerProfileAction } from "@/actions/auth";
+import { ActionForm } from "@/components/ActionForm";
 import { maskIdLastFour } from "@/lib/sa-id";
 
 export default async function AdminAccountsPage({
@@ -59,16 +60,15 @@ export default async function AdminAccountsPage({
               )}
             </div>
             {u.role !== "ADMIN" && (
-              <form
-                action={async () => {
-                  "use server";
-                  await adminResetPlayerProfile(u.id);
-                }}
+              <ActionForm
+                action={adminResetPlayerProfileAction}
+                className="flex max-w-xs flex-col items-end gap-1"
               >
+                <input type="hidden" name="userId" value={u.id} />
                 <button type="submit" className="btn btn-secondary text-xs">
                   Reset to club password
                 </button>
-              </form>
+              </ActionForm>
             )}
           </li>
         ))}

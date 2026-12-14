@@ -12,6 +12,7 @@ import { parseInternationalMobile } from "@/lib/phone";
 import { AccountStatus, Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { getInitialMemberPassword } from "@/lib/passwords";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -294,7 +295,9 @@ export async function adminResetPlayerProfile(userId: string): Promise<ActionRes
   if (!session?.user || session.user.role !== "ADMIN") {
     return { ok: false, error: "Admin only." };
   }
-  const initial = process.env.INITIAL_MEMBER_PASSWORD?.trim();
+  // Same normalizer as club-password login (strip BOM/quotes) — raw trim alone
+  // hashed a different secret than authenticateCredentials when .env used quotes.
+  const initial = getInitialMemberPassword();
   if (!initial) {
     return { ok: false, error: "INITIAL_MEMBER_PASSWORD is not set." };
   }
@@ -323,4 +326,22 @@ export async function adminResetPlayerProfile(userId: string): Promise<ActionRes
     ok: true,
     message: "Player reset — they must sign in with the club password and complete My Details.",
   };
+}
+
+/**
+ * ActionForm entrypoint for /admin/accounts.
+ * Uses a hidden `userId` field instead of an inline `"use server"` closure —
+ * closed-over ids break after Docker rebuilds without a stable
+ * NEXT_SERVER_ACTIONS_ENCRYPTION_KEY, and the old page ignored ActionResult so
+ * env/auth failures looked like a dead button.
+ */
+export async function adminResetPlayerProfileAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const userId = String(formData.get("userId") ?? "").trim();
+  if (!userId) {
+    return { ok: false, error: "Missing player id." };
+  }
+  return adminResetPlayerProfile(userId);
 }
