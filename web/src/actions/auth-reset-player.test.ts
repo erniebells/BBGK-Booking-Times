@@ -42,9 +42,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { writeAudit } from "@/lib/audit";
 import {
+  adminBanPlayer,
   adminResetPlayerProfile,
   adminResetPlayerProfileAction,
+  adminUnbanPlayer,
+  adminUpdatePlayerProfileAction,
 } from "./auth";
+import { AccountStatus } from "@prisma/client";
 
 const authMock = auth as ReturnType<typeof vi.fn>;
 const findUnique = prisma.user.findUnique as ReturnType<typeof vi.fn>;
@@ -116,5 +120,184 @@ describe("adminResetPlayerProfile", () => {
   it("adminResetPlayerProfileAction requires userId", async () => {
     const result = await adminResetPlayerProfileAction(null, new FormData());
     expect(result).toEqual({ ok: false, error: "Missing player id." });
+  });
+});
+
+describe("adminUpdatePlayerProfileAction", () => {
+  beforeEach(() => {
+    authMock.mockReset();
+    findUnique.mockReset();
+    update.mockReset();
+    auditMock.mockReset();
+    authMock.mockResolvedValue({
+      user: { id: "admin-1", role: "ADMIN" },
+    });
+    findUnique.mockImplementation(
+      async ({ where }: { where: { id?: string; email?: string } }) => {
+        if (where.id === "player-1") {
+          return {
+            id: "player-1",
+            role: "MEMBER",
+            email: "member@demo.golf",
+            name: "Member",
+            emailVerifiedAt: null,
+          };
+        }
+        if (where.email === "member@demo.golf") {
+          return {
+            id: "player-1",
+            role: "MEMBER",
+            email: "member@demo.golf",
+          };
+        }
+        if (where.email === "taken@demo.golf") {
+          return {
+            id: "other-1",
+            role: "MEMBER",
+            email: "taken@demo.golf",
+          };
+        }
+        return null;
+      },
+    );
+    update.mockImplementation(async ({ data }: { data: unknown }) => ({
+      id: "player-1",
+      ...(data as object),
+    }));
+  });
+
+  function baseForm(overrides: Record<string, string> = {}) {
+    const fd = new FormData();
+    fd.set("userId", "player-1");
+    fd.set("name", "Updated Name");
+    fd.set("email", "member@demo.golf");
+    fd.set("whatsapp", "+27821234567");
+    for (const [k, v] of Object.entries(overrides)) fd.set(k, v);
+    return fd;
+  }
+
+  it("rejects non-admin", async () => {
+    authMock.mockResolvedValue({ user: { id: "p1", role: "MEMBER" } });
+    const result = await adminUpdatePlayerProfileAction(null, baseForm());
+    expect(result).toEqual({ ok: false, error: "Admin only." });
+  });
+
+  it("rejects local WhatsApp without +", async () => {
+    const result = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ whatsapp: "0821234567" }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/\+/);
+  });
+
+  it("saves name/email/whatsapp without touching password when ID blank", async () => {
+    const result = await adminUpdatePlayerProfileAction(null, baseForm());
+    expect(result).toEqual({ ok: true, message: "Player details saved." });
+    const data = update.mock.calls[0][0].data as Record<string, unknown>;
+    expect(data.name).toBe("Updated Name");
+    expect(data.email).toBe("member@demo.golf");
+    expect(data.whatsapp).toBe("+27821234567");
+    expect(data.phone).toBe("+27821234567");
+    expect(data.passwordHash).toBeUndefined();
+    expect(data.idNumberHash).toBeUndefined();
+  });
+
+  it("rejects email owned by another player", async () => {
+    const result = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ email: "taken@demo.golf" }),
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: "An account with that email already exists.",
+    });
+  });
+
+  it("sets last-4 password when valid SA ID provided", async () => {
+    const result = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ idNumber: "8001015009087" }),
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.message).toMatch(/last 4/i);
+    }
+    const data = update.mock.calls[0][0].data as {
+      passwordHash: string;
+      idLastFour: string;
+      profileComplete: boolean;
+    };
+    expect(data.idLastFour).toBe("9087");
+    expect(data.profileComplete).toBe(true);
+    expect(await compare("9087", data.passwordHash)).toBe(true);
+  });
+
+  it("rejects invalid SA ID checksum", async () => {
+    const result = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ idNumber: "8001015009088" }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/checksum/i);
+  });
+});
+
+describe("adminBanPlayer / adminUnbanPlayer", () => {
+  beforeEach(() => {
+    authMock.mockReset();
+    findUnique.mockReset();
+    update.mockReset();
+    auditMock.mockReset();
+    authMock.mockResolvedValue({
+      user: { id: "admin-1", role: "ADMIN" },
+    });
+  });
+
+  it("bans an active member", async () => {
+    findUnique.mockResolvedValue({
+      id: "player-1",
+      role: "MEMBER",
+      email: "member@demo.golf",
+      name: "Member",
+      status: AccountStatus.ACTIVE,
+    });
+    update.mockResolvedValue({});
+    const result = await adminBanPlayer("player-1");
+    expect(result.ok).toBe(true);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "player-1" },
+      data: { status: AccountStatus.DISABLED },
+    });
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "player.ban" }),
+    );
+  });
+
+  it("unbans a disabled member", async () => {
+    findUnique.mockResolvedValue({
+      id: "player-1",
+      role: "MEMBER",
+      email: "member@demo.golf",
+      name: "Member",
+      status: AccountStatus.DISABLED,
+    });
+    update.mockResolvedValue({});
+    const result = await adminUnbanPlayer("player-1");
+    expect(result.ok).toBe(true);
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "player-1" },
+      data: { status: AccountStatus.ACTIVE },
+    });
+  });
+
+  it("rejects banning admin", async () => {
+    findUnique.mockResolvedValue({
+      id: "admin-1",
+      role: "ADMIN",
+      status: AccountStatus.ACTIVE,
+    });
+    const result = await adminBanPlayer("admin-1");
+    expect(result).toEqual({ ok: false, error: "Player not found." });
   });
 });

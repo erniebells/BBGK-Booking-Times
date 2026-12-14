@@ -136,6 +136,9 @@ export async function bookPlayerCell(
 > {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Sign in to book." };
+  if (session.user.status === "DISABLED") {
+    return { ok: false, error: "Your account is banned." };
+  }
   if (!canBookSession(session.user)) {
     return {
       ok: false,
