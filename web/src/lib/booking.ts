@@ -7,7 +7,7 @@ import { randomBytes } from "crypto";
 import { prisma } from "./prisma";
 import { getClubSettings } from "./club";
 import { writeAudit } from "./audit";
-import { PROVISIONAL_USER_ID } from "./auth";
+import { PROVISIONAL_USER_ID } from "./auth-constants";
 import { notifyAdminBookingAlert } from "./notify";
 import { normalizePlayerNameKey } from "./player-name";
 import { formatClubDate, formatClubTimeHhMm } from "./slots";
@@ -47,7 +47,7 @@ export function canBook(user: {
     };
   }
   if (user.status === AccountStatus.DISABLED) {
-    return { ok: false, reason: "Your account is disabled." };
+    return { ok: false, reason: "Your account is banned." };
   }
   if (user.status !== AccountStatus.ACTIVE) {
     return { ok: false, reason: "Your account is not active for booking." };
@@ -57,6 +57,21 @@ export function canBook(user: {
 
 function bookingReference(): string {
   return `TB-${randomBytes(4).toString("hex").toUpperCase()}`;
+}
+
+/** Banned (DISABLED) playing names cannot be placed on any tee sheet. */
+export async function assertPlayerNameNotBanned(playerName: string) {
+  const key = normalizePlayerNameKey(playerName);
+  if (!key) return;
+  const banned = await prisma.user.findMany({
+    where: { status: AccountStatus.DISABLED, role: { not: Role.ADMIN } },
+    select: { name: true },
+  });
+  if (banned.some((u) => normalizePlayerNameKey(u.name) === key)) {
+    throw new BookingError(
+      "That player is banned and cannot be booked on the tee sheet.",
+    );
+  }
 }
 
 /** Book one empty player cell. Members cannot overwrite occupied cells. */
@@ -84,6 +99,7 @@ export async function bookEmptyPlace(params: {
 
   const name = params.playerName.trim();
   if (!name) throw new BookingError("Enter a player name.");
+  await assertPlayerNameNotBanned(name);
   if (params.position < 1 || params.position > 4) {
     throw new BookingError("Invalid player position.");
   }
@@ -517,6 +533,7 @@ export async function updateBookingPlaceName(params: {
 }) {
   const name = params.playerName.trim();
   if (!name) throw new BookingError("Enter a player name.");
+  await assertPlayerNameNotBanned(name);
   const asAdmin = !!params.asAdmin;
   const now = new Date();
 

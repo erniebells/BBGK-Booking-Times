@@ -181,8 +181,10 @@ export function canBookSession(user: {
   role: Role;
   provisional?: boolean;
   profileComplete?: boolean;
+  status?: AccountStatus;
 }): boolean {
   if (user.role === "ADMIN") return true;
+  if (user.status === "DISABLED") return false;
   if (user.provisional) return false;
   return !!user.profileComplete;
 }

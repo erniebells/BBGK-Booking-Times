@@ -2,8 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { adminResetPlayerProfile } from "@/actions/auth";
-import { maskIdLastFour } from "@/lib/sa-id";
+import { AdminAccountMemberRow } from "@/components/AdminAccountMemberRow";
 
 export default async function AdminAccountsPage({
   searchParams,
@@ -34,44 +33,46 @@ export default async function AdminAccountsPage({
         Admin home
       </Link>
       <h1 className="font-display text-3xl text-emerald-950">Accounts</h1>
+      <p className="text-sm text-emerald-950/70">
+        Each member row has <strong>Edit</strong>, <strong>Ban</strong> /
+        <strong> Unban</strong>, and <strong>Reset to club password</strong>.
+        Edit opens name, email, WhatsApp, and optional SA ID. Ban blocks
+        sign-in, registration, and placing that playing name on any tee sheet.
+      </p>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Search name or email" />
         <button className="btn" type="submit">
           Search
         </button>
       </form>
-      <ul className="grid gap-2 text-sm">
-        {users.map((u) => (
-          <li
-            key={u.id}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2"
-          >
-            <div>
-              <span className="font-semibold">{u.name}</span> · {u.email} ·{" "}
+      <ul className="grid gap-3 text-sm">
+        {users.map((u) =>
+          u.role === "ADMIN" ? (
+            <li
+              key={u.id}
+              className="rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-3"
+            >
+              <span className="font-semibold text-emerald-950">{u.name}</span> ·{" "}
               {u.role} · {u.status}
-              {u.role !== "ADMIN" && (
-                <span className="block text-xs text-emerald-900/55">
-                  Profile {u.profileComplete ? "complete" : "incomplete"}
-                  {u.idLastFour
-                    ? ` · ID ${maskIdLastFour(u.idLastFour)}`
-                    : ""}
-                </span>
-              )}
-            </div>
-            {u.role !== "ADMIN" && (
-              <form
-                action={async () => {
-                  "use server";
-                  await adminResetPlayerProfile(u.id);
-                }}
-              >
-                <button type="submit" className="btn btn-secondary text-xs">
-                  Reset to club password
-                </button>
-              </form>
-            )}
-          </li>
-        ))}
+              <span className="block text-xs text-emerald-900/55">{u.email}</span>
+            </li>
+          ) : (
+            <AdminAccountMemberRow
+              key={u.id}
+              user={{
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                role: u.role,
+                status: u.status,
+                profileComplete: u.profileComplete,
+                idLastFour: u.idLastFour,
+                whatsapp: u.whatsapp,
+                phone: u.phone,
+              }}
+            />
+          ),
+        )}
       </ul>
     </div>
   );
