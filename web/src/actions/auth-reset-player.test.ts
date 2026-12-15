@@ -199,8 +199,26 @@ describe("adminUpdatePlayerProfileAction", () => {
     expect(data.email).toBe("member@demo.golf");
     expect(data.whatsapp).toBe("+27821234567");
     expect(data.phone).toBe("+27821234567");
+    expect(data.hnaMembershipNumber).toBeNull();
     expect(data.passwordHash).toBeUndefined();
     expect(data.idNumberHash).toBeUndefined();
+  });
+
+  it("trims optional HNA membership number and accepts blank", async () => {
+    const withNumber = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ hnaMembershipNumber: "  HNA-12345  " }),
+    );
+    expect(withNumber.ok).toBe(true);
+    expect(update.mock.calls[0][0].data.hnaMembershipNumber).toBe("HNA-12345");
+
+    update.mockClear();
+    const blank = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ hnaMembershipNumber: "   " }),
+    );
+    expect(blank.ok).toBe(true);
+    expect(update.mock.calls[0][0].data.hnaMembershipNumber).toBeNull();
   });
 
   it("rejects email owned by another player", async () => {

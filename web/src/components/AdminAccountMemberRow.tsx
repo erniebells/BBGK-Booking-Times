@@ -20,6 +20,7 @@ export type AdminAccountMember = {
   idLastFour: string | null;
   whatsapp: string | null;
   phone: string | null;
+  hnaMembershipNumber: string | null;
 };
 
 export function AdminAccountMemberRow({ user }: { user: AdminAccountMember }) {
@@ -144,6 +145,19 @@ export function AdminAccountMemberRow({ user }: { user: AdminAccountMember }) {
             <span className="mt-1 block font-normal text-emerald-900/55">
               Blank keeps current ID/password. New 13 digits set password to last
               4 (does not unban).
+            </span>
+          </label>
+          <label className="block text-xs text-emerald-950/70 sm:col-span-2">
+            (HNA) membership number
+            <input
+              name="hnaMembershipNumber"
+              autoComplete="off"
+              placeholder="Optional"
+              defaultValue={user.hnaMembershipNumber || ""}
+              className="mt-0.5 w-full"
+            />
+            <span className="mt-1 block font-normal text-emerald-900/55">
+              Optional — blank clears the stored number.
             </span>
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">

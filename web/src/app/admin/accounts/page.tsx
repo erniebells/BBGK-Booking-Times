@@ -36,8 +36,9 @@ export default async function AdminAccountsPage({
       <p className="text-sm text-emerald-950/70">
         Each member row has <strong>Edit</strong>, <strong>Ban</strong> /
         <strong> Unban</strong>, and <strong>Reset to club password</strong>.
-        Edit opens name, email, WhatsApp, and optional SA ID. Ban blocks
-        sign-in, registration, and placing that playing name on any tee sheet.
+        Edit opens name, email, WhatsApp, optional SA ID, and optional HNA
+        membership number. Ban blocks sign-in, registration, and placing that
+        playing name on any tee sheet.
       </p>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Search name or email" />
@@ -69,6 +70,7 @@ export default async function AdminAccountsPage({
                 idLastFour: u.idLastFour,
                 whatsapp: u.whatsapp,
                 phone: u.phone,
+                hnaMembershipNumber: u.hnaMembershipNumber,
               }}
             />
           ),
