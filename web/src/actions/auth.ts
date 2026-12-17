@@ -140,7 +140,15 @@ const profileSchema = z.object({
   email: z.string().email("Enter a valid email address (e.g. name@example.com)."),
   whatsapp: z.string().min(8).max(20),
   idNumber: z.string().min(13).max(13),
+  /** Optional; blank OK. Trimmed when present — no format rules. */
+  hnaMembershipNumber: z.string().optional(),
 });
+
+/** Trim optional HNA number; empty / whitespace → null (not compulsory). */
+function normalizeHnaMembershipNumber(raw: string | undefined | null): string | null {
+  const trimmed = (raw ?? "").trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 /**
  * Complete My Details after shared-password login.
@@ -158,6 +166,7 @@ export async function completeProfileAction(
     email: formData.get("email"),
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber"),
+    hnaMembershipNumber: formData.get("hnaMembershipNumber") || undefined,
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0]?.message;
@@ -168,6 +177,10 @@ export async function completeProfileAction(
         "Enter playing name, a valid email, international mobile (+27…), and a 13-digit SA ID.",
     };
   }
+
+  const hnaMembershipNumber = normalizeHnaMembershipNumber(
+    parsed.data.hnaMembershipNumber,
+  );
 
   const email = parsed.data.email.toLowerCase().trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -253,6 +266,7 @@ export async function completeProfileAction(
           passwordHash,
           idNumberHash,
           idLastFour: lastFour,
+          hnaMembershipNumber,
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -270,6 +284,7 @@ export async function completeProfileAction(
           passwordHash,
           idNumberHash,
           idLastFour: lastFour,
+          hnaMembershipNumber,
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -289,6 +304,7 @@ export async function completeProfileAction(
         passwordHash,
         idNumberHash,
         idLastFour: lastFour,
+        hnaMembershipNumber,
         profileComplete: true,
         status: AccountStatus.ACTIVE,
         emailVerifiedAt: new Date(),
@@ -380,6 +396,8 @@ const adminProfileSchema = z.object({
   whatsapp: z.string().min(8).max(20),
   /** Empty = keep existing ID hash / last-4 password. */
   idNumber: z.string().optional(),
+  /** Optional; blank clears. Trimmed when present — no format rules. */
+  hnaMembershipNumber: z.string().optional(),
 });
 
 /**
@@ -401,6 +419,7 @@ export async function adminUpdatePlayerProfileAction(
     email: formData.get("email"),
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber") || undefined,
+    hnaMembershipNumber: formData.get("hnaMembershipNumber") ?? undefined,
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0]?.message;
@@ -411,6 +430,10 @@ export async function adminUpdatePlayerProfileAction(
         "Enter playing name, a valid email, and international mobile (+27…). SA ID is optional.",
     };
   }
+
+  const hnaMembershipNumber = normalizeHnaMembershipNumber(
+    parsed.data.hnaMembershipNumber,
+  );
 
   const userId = parsed.data.userId.trim();
   const email = parsed.data.email.toLowerCase().trim();
@@ -446,6 +469,7 @@ export async function adminUpdatePlayerProfileAction(
     email: string;
     whatsapp: string;
     phone: string;
+    hnaMembershipNumber: string | null;
     passwordHash?: string;
     idNumberHash?: string;
     idLastFour?: string;
@@ -456,6 +480,7 @@ export async function adminUpdatePlayerProfileAction(
     email,
     whatsapp: whatsappE164,
     phone: whatsappE164,
+    hnaMembershipNumber,
   };
 
   let idLastFourForAudit: string | undefined;

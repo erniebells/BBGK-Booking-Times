@@ -7,7 +7,8 @@ export default function RegisterClosedPage() {
       <h1 className="font-display text-3xl text-emerald-950">Registration</h1>
       <p className="text-sm text-emerald-950/70">
         Guest self-registration is closed. Sign in with the shared club password,
-        then complete My Details (playing name, email, WhatsApp, SA ID).
+        then complete My Details (playing name, email, WhatsApp, SA ID; optional
+        HNA membership number).
       </p>
       <Link href="/login" className="btn w-fit">
         Sign in
