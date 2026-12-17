@@ -4,8 +4,8 @@ import { normalizePlayerNameKey } from "./player-name";
 /** Default prepaid names (competition fee only on Saturdays). */
 export const DEFAULT_PREPAID_MEMBER_NAMES = [
   "Jarno",
-  "Irma Dell",
-  "Olof",
+  "Irmadel",
+  "Oeloff",
   "Heinie",
 ] as const;
 

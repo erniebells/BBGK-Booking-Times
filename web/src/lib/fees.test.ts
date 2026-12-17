@@ -20,10 +20,10 @@ describe("parsePrepaidMemberNames", () => {
   });
 
   it("splits on commas and trims spacing", () => {
-    expect(parsePrepaidMemberNames("  Jarno ,  Irma   Dell ,Olof")).toEqual([
+    expect(parsePrepaidMemberNames("  Jarno ,  Irmadel ,Oeloff")).toEqual([
       "Jarno",
-      "Irma Dell",
-      "Olof",
+      "Irmadel",
+      "Oeloff",
     ]);
   });
 });
@@ -33,7 +33,8 @@ describe("isPrepaidPlayerName", () => {
 
   it("matches case and spacing flexibly", () => {
     expect(isPrepaidPlayerName("jarno", list)).toBe(true);
-    expect(isPrepaidPlayerName("  IRMA   DELL ", list)).toBe(true);
+    expect(isPrepaidPlayerName("  IRMADEL ", list)).toBe(true);
+    expect(isPrepaidPlayerName(" oeloff ", list)).toBe(true);
     expect(isPrepaidPlayerName("Heinie", list)).toBe(true);
     expect(isPrepaidPlayerName("Someone Else", list)).toBe(false);
   });
@@ -76,7 +77,7 @@ describe("feeForPlayer", () => {
       feeForPlayer({ dayType: "NORMAL_SATURDAY", playerName: "Jarno" }),
     ).toBe(50);
     expect(
-      feeForPlayer({ dayType: "SPONSOR_SATURDAY", playerName: " olof " }),
+      feeForPlayer({ dayType: "SPONSOR_SATURDAY", playerName: " oeloff " }),
     ).toBe(70);
   });
 

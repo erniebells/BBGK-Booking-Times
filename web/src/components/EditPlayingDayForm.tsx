@@ -96,7 +96,7 @@ export function EditPlayingDayForm({
             name="prepaidMemberNames"
             defaultValue={prepaidMemberNames}
             maxLength={500}
-            placeholder="Jarno, Irma Dell, Olof, Heinie"
+            placeholder="Jarno, Irmadel, Oeloff, Heinie"
           />
         </label>
         <p className="text-sm text-emerald-950/70">

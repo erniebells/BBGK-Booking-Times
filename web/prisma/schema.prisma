@@ -74,7 +74,7 @@ model ClubSettings {
   bookingWindowDays     Int    @default(7)
   cancellationLeadHours Int    @default(24)
   /// Comma-separated prepaid member display names (competition fee only on Saturdays).
-  prepaidMemberNames    String @default("Jarno, Irma Dell, Olof, Heinie")
+  prepaidMemberNames    String @default("Jarno, Irmadel, Oeloff, Heinie")
 }
 
 model PlayingDay {
