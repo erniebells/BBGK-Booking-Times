@@ -9,6 +9,7 @@ import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePlayingDayIfPast } from "@/lib/playing-days";
 import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
+import { parsePrepaidMemberNames, ratesForDayType } from "@/lib/fees";
 import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 import {
   auditMetadataMentionsDay,
@@ -56,6 +57,10 @@ export default async function AdminDayPage({
     (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
   const settings = await getClubSettings();
   const clubName = resolveClubDisplayName(settings.clubName);
+  const feeRates = ratesForDayType(
+    day.type,
+    parsePrepaidMemberNames(settings.prepaidMemberNames),
+  );
   const jpegModel = await buildTeeSheetJpegModel(day.id);
 
   // Light day audit: recent logs for this sheet (PlayingDay id or metadata.dayId).
@@ -117,6 +122,7 @@ export default async function AdminDayPage({
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}
         notes={day.notes}
+        feeRates={feeRates}
         showTeeColumn={day.format === "SHOTGUN"}
         slots={day.slots.map((slot) => ({
           ...slot,

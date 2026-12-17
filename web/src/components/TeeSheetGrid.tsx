@@ -17,6 +17,8 @@ import {
   normalizePlayerNameKey,
 } from "@/lib/player-name";
 import { formatClubTime } from "@/lib/slots";
+import type { DayFeeRates } from "@/lib/fees";
+import { formatFeeDisplayLines } from "@/lib/fees";
 
 const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
 
@@ -72,6 +74,7 @@ export function TeeSheetGrid({
   sponsor,
   formatLabel,
   notes,
+  feeRates,
   showTeeColumn,
   slots,
   canBook,
@@ -88,6 +91,8 @@ export function TeeSheetGrid({
   sponsor: string | null;
   formatLabel: string | null;
   notes?: string | null;
+  /** Green / competition rates for this sheet's day type. */
+  feeRates?: DayFeeRates | null;
   showTeeColumn: boolean;
   slots: SlotRow[];
   canBook: boolean;
@@ -115,6 +120,7 @@ export function TeeSheetGrid({
   const sponsorText = sponsor?.trim() || "";
   const formatText = formatLabel?.trim() || "";
   const notesText = notes?.trim() || "";
+  const feeLines = feeRates ? formatFeeDisplayLines(feeRates) : [];
   const allPlaces = slots.flatMap((s) => s.places);
   const duplicateNames = findDuplicatePlayerNameKeys(allPlaces);
 
@@ -142,6 +148,16 @@ export function TeeSheetGrid({
           <strong>Players</strong>: {playerCount}/{capacity}
         </span>
       </div>
+
+      {feeLines.length > 0 ? (
+        <div className="teesheet-fees-bar" aria-label="Green and competition fees">
+          {feeLines.map((line) => (
+            <p key={line} className="teesheet-fees-line">
+              {line}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       {viewOnlyReason && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">

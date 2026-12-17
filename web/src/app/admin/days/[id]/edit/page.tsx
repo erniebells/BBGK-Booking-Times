@@ -29,9 +29,11 @@ export default async function EditPlayingDayPage({
       dayId={day.id}
       title={day.title}
       date={formatClubDateInput(day.date, settings.timezone)}
+      type={day.type}
       sponsor={day.sponsor ?? ""}
       formatLabel={formatLabel}
       notes={day.notes ?? ""}
+      prepaidMemberNames={settings.prepaidMemberNames}
     />
   );
 }

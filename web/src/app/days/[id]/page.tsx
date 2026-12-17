@@ -11,6 +11,7 @@ import {
   isPlayingDayPast,
 } from "@/lib/playing-days";
 import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
+import { parsePrepaidMemberNames, ratesForDayType } from "@/lib/fees";
 
 export default async function DayDetailPage({
   params,
@@ -45,6 +46,10 @@ export default async function DayDetailPage({
 
   const settings = await getClubSettings();
   const clubName = resolveClubDisplayName(settings.clubName);
+  const feeRates = ratesForDayType(
+    day.type,
+    parsePrepaidMemberNames(settings.prepaidMemberNames),
+  );
   const past = isPlayingDayPast(day.date, new Date(), settings.timezone);
 
   // Member (and /days) path: only published today/future. Past/closed stay on Admin.
@@ -89,6 +94,7 @@ export default async function DayDetailPage({
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}
         notes={day.notes}
+        feeRates={feeRates}
         showTeeColumn={showTee}
         slots={slots}
         canBook={allowBook || isAdmin}

@@ -324,6 +324,35 @@ label {
   border: 1px solid #c9a80e;
 }
 
+/* Green / competition fee rates under the players bar */
+.teesheet-fees-bar {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: center;
+  text-align: center;
+  background: #fff8d6;
+  color: #1a1a1a;
+  padding: 0.5rem 1rem;
+  border: 1px solid #c9a80e;
+  border-top: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.teesheet-fees-line {
+  margin: 0;
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .teesheet-fees-bar {
+    font-size: 9pt;
+    padding: 0.35rem 0.5rem;
+  }
+}
+
 .teesheet-scroll-hint {
   margin: 0;
   font-size: 0.8rem;

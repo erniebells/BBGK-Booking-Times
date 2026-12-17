@@ -27,6 +27,7 @@ export async function getClubSettings() {
         timezone: "Africa/Johannesburg",
         bookingWindowDays: 7,
         cancellationLeadHours: 24,
+        prepaidMemberNames: "Jarno, Irma Dell, Olof, Heinie",
       },
     });
     return settings;

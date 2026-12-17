@@ -7,6 +7,7 @@ import {
   SHOTGUN_WAVE_INTERVAL_MINUTES,
   addMinutesToHhMm,
 } from "@/lib/slots";
+import { PLAYING_DAY_TYPE_OPTIONS } from "@/lib/fees";
 
 const DEFAULT_WAVE1 = "10:30";
 
@@ -63,6 +64,22 @@ export function NewPlayingDayForm() {
           Sponsor of the day
           <input name="sponsor" placeholder="e.g. Local sponsor" />
         </label>
+        <label>
+          Fee day type (rates shown on the tee sheet)
+          <select name="type" defaultValue="NORMAL">
+            {PLAYING_DAY_TYPE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-sm text-emerald-950/70">
+          Use <strong>Normal Saturday</strong> or{" "}
+          <strong>Sponsor Saturday</strong> so prepaid members show competition
+          only (R50 / R70). Competition / sponsor days are R180 for everyone
+          else.
+        </p>
         <label>
           Type of play
           <select

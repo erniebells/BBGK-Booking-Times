@@ -9,6 +9,7 @@ import {
   formatAuditPlayerSummary,
   parseAuditMetadata,
 } from "@/lib/audit-format";
+import { playingDayTypeLabel } from "@/lib/fees";
 
 export default async function AdminHomePage() {
   const session = await auth();
@@ -59,6 +60,7 @@ export default async function AdminHomePage() {
                   {formatClubDate(d.date)} · {d.title} ·{" "}
                   {d.formatLabel ||
                     (d.format === "SHOTGUN" ? "Shotgun" : "Tee Times")}
+                  {` · ${playingDayTypeLabel(d.type)}`}
                   {d.sponsor ? ` · ${d.sponsor}` : ""}
                   <span className="ml-2 text-emerald-900/55">{d.status}</span>
                 </Link>

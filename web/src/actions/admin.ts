@@ -32,7 +32,9 @@ import type { ActionResult } from "./auth";
 const baseDaySchema = z.object({
   title: z.string().min(1).max(120).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  type: z.enum(["NORMAL", "TOURNAMENT"]).default("NORMAL"),
+  type: z
+    .enum(["NORMAL", "TOURNAMENT", "NORMAL_SATURDAY", "SPONSOR_SATURDAY"])
+    .default("NORMAL"),
   // NORMAL / TEE_TIMES = staggered tee times; SHOTGUN = everyone starts together
   sheetFormat: z.enum(["SHOTGUN", "TEE_TIMES", "NORMAL"]),
   formatLabel: z.string().max(80).optional(),
@@ -79,16 +81,25 @@ export async function previewSlots(formData: FormData): Promise<
   }
 }
 
+const playingDayTypeSchema = z.enum([
+  "NORMAL",
+  "TOURNAMENT",
+  "NORMAL_SATURDAY",
+  "SPONSOR_SATURDAY",
+]);
+
 const editDaySchema = z.object({
   dayId: z.string().min(1),
   title: z.string().min(1).max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  type: playingDayTypeSchema.default("NORMAL"),
   sponsor: z.string().max(120).optional(),
   formatLabel: z.string().min(1).max(80),
   notes: z.string().max(2000).optional(),
+  prepaidMemberNames: z.string().max(500).optional(),
 });
 
-/** Edit playing-day date, name, sponsor, format of play, and notes (keeps slots/bookings). */
+/** Edit playing-day date, name, fee day type, sponsor, format of play, and notes (keeps slots/bookings). */
 export async function updatePlayingDayDetails(
   _prev: ActionResult | null,
   formData: FormData,
@@ -98,15 +109,17 @@ export async function updatePlayingDayDetails(
     dayId: formData.get("dayId"),
     title: formData.get("title"),
     date: formData.get("date"),
+    type: formData.get("type") || "NORMAL",
     sponsor: formData.get("sponsor") || undefined,
     formatLabel: formData.get("formatLabel"),
     notes: formData.get("notes") || undefined,
+    prepaidMemberNames: formData.get("prepaidMemberNames") || undefined,
   });
   if (!parsed.success) {
     return {
       ok: false,
       error:
-        "Invalid details — check date, name, sponsor, format of play, and notes.",
+        "Invalid details — check date, fee day type, name, sponsor, format of play, and notes.",
     };
   }
 
@@ -123,9 +136,11 @@ export async function updatePlayingDayDetails(
   const prevDateKey = formatClubDateInput(day.date, settings.timezone);
   const dateChanged = prevDateKey !== parsed.data.date;
   const title = parsed.data.title.trim();
+  const type = parsed.data.type as PlayingDayType;
   const sponsor = parsed.data.sponsor?.trim() || null;
   const formatLabel = parsed.data.formatLabel.trim();
   const notes = parsed.data.notes?.trim() || null;
+  const prepaidMemberNames = parsed.data.prepaidMemberNames?.trim() || null;
 
   await prisma.$transaction(async (tx) => {
     await tx.playingDay.update({
@@ -133,11 +148,22 @@ export async function updatePlayingDayDetails(
       data: {
         title,
         date: nextDate,
+        type,
         sponsor,
         formatLabel,
         notes,
       },
     });
+    if (prepaidMemberNames !== null) {
+      await tx.clubSettings.upsert({
+        where: { id: 1 },
+        create: {
+          id: 1,
+          prepaidMemberNames,
+        },
+        update: { prepaidMemberNames },
+      });
+    }
     if (dateChanged) {
       for (const slot of day.slots) {
         const wallTime = formatClubTimeHhMm(slot.startsAt, settings.timezone);
@@ -164,9 +190,11 @@ export async function updatePlayingDayDetails(
       dayId: day.id,
       title,
       date: parsed.data.date,
+      type,
       sponsor,
       formatLabel,
       notes,
+      prepaidMemberNames,
       dateChanged,
       slotsShifted: dateChanged ? day.slots.length : 0,
     },
