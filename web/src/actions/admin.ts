@@ -27,11 +27,31 @@ import {
 } from "@/lib/slots";
 import { getClubSettings } from "@/lib/club";
 import { BookingError, cancelBooking, createBooking } from "@/lib/booking";
+import {
+  CREATE_DAY_FORM_KEYS,
+  DAY_FORM_CORRECT_MESSAGE,
+  EDIT_DAY_FORM_KEYS,
+  clubDateFieldError,
+  fieldErrorsFromZod,
+  formString,
+  readFormValues,
+  slotCountFieldError,
+  teeTimeFieldError,
+} from "@/lib/playing-day-form";
 import type { ActionResult } from "./auth";
+
+const clubDateSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a date.")
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid calendar date.")
+  .refine((value) => clubDateFieldError(value) === null, {
+    message: "Enter a valid calendar date.",
+  });
 
 const baseDaySchema = z.object({
   title: z.string().min(1).max(120).optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: clubDateSchema,
   type: z.enum(["NORMAL", "TOURNAMENT"]).default("NORMAL"),
   // NORMAL / TEE_TIMES = staggered tee times; SHOTGUN = everyone starts together
   sheetFormat: z.enum(["SHOTGUN", "TEE_TIMES", "NORMAL"]),
@@ -39,6 +59,20 @@ const baseDaySchema = z.object({
   sponsor: z.string().max(120).optional(),
   notes: z.string().max(2000).optional(),
 });
+
+function dayFormFailure(
+  formData: FormData,
+  keys: readonly string[],
+  fieldErrors: Record<string, string>,
+  error: string = DAY_FORM_CORRECT_MESSAGE,
+): ActionResult {
+  return {
+    ok: false,
+    error,
+    fieldErrors,
+    values: readFormValues(formData, keys),
+  };
+}
 
 function resolveFormat(
   raw: string,
@@ -82,7 +116,7 @@ export async function previewSlots(formData: FormData): Promise<
 const editDaySchema = z.object({
   dayId: z.string().min(1),
   title: z.string().min(1).max(120),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: clubDateSchema,
   sponsor: z.string().max(120).optional(),
   formatLabel: z.string().min(1).max(80),
   notes: z.string().max(2000).optional(),
@@ -103,11 +137,15 @@ export async function updatePlayingDayDetails(
     notes: formData.get("notes") || undefined,
   });
   if (!parsed.success) {
-    return {
-      ok: false,
-      error:
-        "Invalid details — check date, name, sponsor, format of play, and notes.",
-    };
+    const fieldErrors = fieldErrorsFromZod(parsed.error);
+    const dateError = clubDateFieldError(formString(formData, "date"));
+    if (dateError) fieldErrors.date = dateError;
+    return dayFormFailure(
+      formData,
+      EDIT_DAY_FORM_KEYS,
+      fieldErrors,
+      "Please correct the highlighted fields.",
+    );
   }
 
   const day = await prisma.playingDay.findUnique({
@@ -119,7 +157,14 @@ export async function updatePlayingDayDetails(
   if (!day) return { ok: false, error: "Tee sheet not found." };
 
   const settings = await getClubSettings();
-  const nextDate = parseClubDateInput(parsed.data.date);
+  let nextDate: Date;
+  try {
+    nextDate = parseClubDateInput(parsed.data.date);
+  } catch {
+    return dayFormFailure(formData, EDIT_DAY_FORM_KEYS, {
+      date: "Enter a valid calendar date.",
+    });
+  }
   const prevDateKey = formatClubDateInput(day.date, settings.timezone);
   const dateChanged = prevDateKey !== parsed.data.date;
   const title = parsed.data.title.trim();
@@ -195,12 +240,28 @@ export async function createPlayingDay(
     notes: formData.get("notes") || undefined,
   });
   if (!parsed.success) {
-    return { ok: false, error: "Invalid day details — check the date and format." };
+    const fieldErrors = fieldErrorsFromZod(parsed.error);
+    const dateError = clubDateFieldError(formString(formData, "date"));
+    if (dateError) fieldErrors.date = dateError;
+    return dayFormFailure(
+      formData,
+      CREATE_DAY_FORM_KEYS,
+      fieldErrors,
+      "Invalid day details — check the date and format. Please correct the highlighted fields.",
+    );
   }
 
   const settings = await getClubSettings();
   // Calendar day the admin picked (noon UTC anchor — see parseClubDateInput).
-  const date = parseClubDateInput(parsed.data.date);
+  // Any weekday is allowed; only impossible calendar dates are rejected.
+  let date: Date;
+  try {
+    date = parseClubDateInput(parsed.data.date);
+  } catch {
+    return dayFormFailure(formData, CREATE_DAY_FORM_KEYS, {
+      date: "Enter a valid calendar date.",
+    });
+  }
   const format = resolveFormat(parsed.data.sheetFormat);
 
   let firstTeeTime = "07:00";
@@ -212,6 +273,16 @@ export async function createPlayingDay(
     if (format === PlayingDayFormat.SHOTGUN) {
       firstTeeTime = String(formData.get("firstTeeTime") ?? "10:30");
       const wave2Raw = String(formData.get("secondTeeTime") ?? "").trim();
+      const wave1Error = teeTimeFieldError(firstTeeTime, "Wave 1 start time");
+      const wave2Error = wave2Raw
+        ? teeTimeFieldError(wave2Raw, "Wave 2 start time")
+        : null;
+      if (wave1Error || wave2Error) {
+        return dayFormFailure(formData, CREATE_DAY_FORM_KEYS, {
+          ...(wave1Error ? { firstTeeTime: wave1Error } : {}),
+          ...(wave2Error ? { secondTeeTime: wave2Error } : {}),
+        });
+      }
       const slots = generateDefaultShotgunSlots(
         firstTeeTime,
         wave2Raw || undefined,
@@ -226,7 +297,16 @@ export async function createPlayingDay(
       }));
     } else {
       firstTeeTime = String(formData.get("firstTeeTime") ?? "07:00");
-      const slotCount = Number(formData.get("slotCount") || 12);
+      const slotCountRaw = String(formData.get("slotCount") || 12);
+      const slotCount = Number(slotCountRaw);
+      const timeError = teeTimeFieldError(firstTeeTime, "First start time");
+      const countError = slotCountFieldError(slotCountRaw);
+      if (timeError || countError) {
+        return dayFormFailure(formData, CREATE_DAY_FORM_KEYS, {
+          ...(timeError ? { firstTeeTime: timeError } : {}),
+          ...(countError ? { slotCount: countError } : {}),
+        });
+      }
       intervalMinutes = 10;
       const times = generateTeeTimeSlots(
         firstTeeTime,
@@ -241,10 +321,17 @@ export async function createPlayingDay(
       }));
     }
   } catch (e) {
-    return {
-      ok: false,
-      error: e instanceof Error ? e.message : "Invalid tee times.",
-    };
+    const message = e instanceof Error ? e.message : "Invalid tee times.";
+    const fieldErrors: Record<string, string> = {};
+    if (/wave 2/i.test(message)) fieldErrors.secondTeeTime = message;
+    else if (/slot/i.test(message)) fieldErrors.slotCount = message;
+    else fieldErrors.firstTeeTime = message;
+    return dayFormFailure(
+      formData,
+      CREATE_DAY_FORM_KEYS,
+      fieldErrors,
+      message,
+    );
   }
 
   const dateTitle = formatClubDate(date, settings.timezone);

@@ -6,6 +6,7 @@ import {
   generateShotgunSlotsFromTeeTimes,
   generateSlotTimes,
   generateTeeTimeSlots,
+  isValidClubDateInput,
   parseClubDateInput,
   parseTimeToMinutes,
 } from "./slots";
@@ -49,6 +50,27 @@ describe("parseClubDateInput / formatClubDate", () => {
     expect(formatClubDateInput(d, "Africa/Johannesburg")).toBe("2026-12-15");
     expect(formatClubDate(d, "Africa/Johannesburg")).toMatch(/15/);
     expect(formatClubDate(d, "Africa/Johannesburg")).toMatch(/December/i);
+  });
+
+  it("accepts any weekday, including Saturday and midweek", () => {
+    for (const day of [
+      "2026-12-19", // Saturday
+      "2026-12-20", // Sunday
+      "2026-12-21", // Monday
+      "2026-12-23", // Wednesday
+    ]) {
+      expect(isValidClubDateInput(day)).toBe(true);
+      expect(formatClubDateInput(parseClubDateInput(day), "Africa/Johannesburg")).toBe(
+        day,
+      );
+    }
+  });
+
+  it("rejects impossible calendar dates without rolling the month", () => {
+    expect(() => parseClubDateInput("2026-02-31")).toThrow(/Invalid date/);
+    expect(isValidClubDateInput("2026-02-31")).toBe(false);
+    expect(isValidClubDateInput("2026-13-01")).toBe(false);
+    expect(isValidClubDateInput("19/12/2026")).toBe(false);
   });
 });
 
