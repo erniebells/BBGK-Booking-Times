@@ -15,7 +15,16 @@ import { revalidatePath } from "next/cache";
 import { getInitialMemberPassword } from "@/lib/passwords";
 import { normalizePlayerNameKey } from "@/lib/player-name";
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+export type ActionResult =
+  | { ok: true; message?: string }
+  | {
+      ok: false;
+      error: string;
+      /** Per-field messages so the form can highlight the bad inputs. */
+      fieldErrors?: Record<string, string>;
+      /** Submitted values to restore after a failed round-trip. */
+      values?: Record<string, string>;
+    };
 
 /** Guest registration removed — players use shared password + profile. */
 export async function registerGuest(): Promise<ActionResult> {

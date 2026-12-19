@@ -57,6 +57,19 @@ label {
   font-weight: 600;
 }
 
+input.field-invalid,
+select.field-invalid,
+textarea.field-invalid {
+  border-color: #b91c1c;
+  box-shadow: 0 0 0 1px #b91c1c;
+}
+
+.field-error {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #991b1b;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

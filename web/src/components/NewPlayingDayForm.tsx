@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { createPlayingDay, previewSlots } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
 import {
@@ -10,12 +10,28 @@ import {
 
 const DEFAULT_WAVE1 = "10:30";
 
+function fieldClass(invalid: boolean): string | undefined {
+  return invalid ? "field-invalid" : undefined;
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <span className="field-error">{message}</span>;
+}
+
 export function NewPlayingDayForm() {
   const [createState, createAction, creating] = useActionState(
     createPlayingDay,
     null,
   );
   const [format, setFormat] = useState<"TEE_TIMES" | "SHOTGUN">("TEE_TIMES");
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState("");
+  const [sponsor, setSponsor] = useState("");
+  const [formatLabel, setFormatLabel] = useState("Tee Times");
+  const [notes, setNotes] = useState("");
+  const [firstTeeTime, setFirstTeeTime] = useState("07:00");
+  const [slotCount, setSlotCount] = useState("12");
   const [wave1, setWave1] = useState(DEFAULT_WAVE1);
   const [wave2, setWave2] = useState(
     addMinutesToHhMm(DEFAULT_WAVE1, SHOTGUN_WAVE_INTERVAL_MINUTES),
@@ -23,6 +39,32 @@ export function NewPlayingDayForm() {
   const [wave2Touched, setWave2Touched] = useState(false);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+
+  const fieldErrors =
+    createState && !createState.ok ? createState.fieldErrors ?? {} : {};
+
+  useEffect(() => {
+    if (!createState || createState.ok || !createState.values) return;
+    const v = createState.values;
+    setTitle(v.title ?? "");
+    setDate(v.date ?? "");
+    setSponsor(v.sponsor ?? "");
+    setNotes(v.notes ?? "");
+    if (v.formatLabel) setFormatLabel(v.formatLabel);
+    if (v.sheetFormat === "SHOTGUN" || v.sheetFormat === "TEE_TIMES") {
+      setFormat(v.sheetFormat);
+    }
+    if (v.sheetFormat === "SHOTGUN") {
+      if (v.firstTeeTime) setWave1(v.firstTeeTime);
+      if (v.secondTeeTime) {
+        setWave2(v.secondTeeTime);
+        setWave2Touched(true);
+      }
+    } else {
+      if (v.firstTeeTime) setFirstTeeTime(v.firstTeeTime);
+      if (v.slotCount) setSlotCount(v.slotCount);
+    }
+  }, [createState]);
 
   function onWave1Change(value: string) {
     setWave1(value);
@@ -49,51 +91,100 @@ export function NewPlayingDayForm() {
   return (
     <div className="mx-auto max-w-2xl card-stack">
       <h1 className="font-display text-3xl text-emerald-950">New tee sheet</h1>
-      <form action={createAction} className="card-stack">
+      <form action={createAction} className="card-stack" noValidate>
         <FormMessage result={createState} />
         <label>
           Sheet name (optional — defaults to the date)
-          <input name="title" placeholder="Leave blank to use the date" />
+          <input
+            name="title"
+            placeholder="Leave blank to use the date"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className={fieldClass(Boolean(fieldErrors.title))}
+            aria-invalid={Boolean(fieldErrors.title)}
+          />
+          <FieldError message={fieldErrors.title} />
         </label>
         <label>
           Date
-          <input name="date" type="date" required />
+          <input
+            name="date"
+            type="date"
+            required
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className={fieldClass(Boolean(fieldErrors.date))}
+            aria-invalid={Boolean(fieldErrors.date)}
+          />
+          <FieldError message={fieldErrors.date} />
         </label>
         <label>
           Sponsor of the day
-          <input name="sponsor" placeholder="e.g. Local sponsor" />
+          <input
+            name="sponsor"
+            placeholder="e.g. Local sponsor"
+            value={sponsor}
+            onChange={(e) => setSponsor(e.target.value)}
+            className={fieldClass(Boolean(fieldErrors.sponsor))}
+            aria-invalid={Boolean(fieldErrors.sponsor)}
+          />
+          <FieldError message={fieldErrors.sponsor} />
         </label>
         <label>
           Type of play
           <select
             name="sheetFormat"
             value={format}
-            onChange={(e) =>
-              setFormat(e.target.value as "TEE_TIMES" | "SHOTGUN")
-            }
+            onChange={(e) => {
+              const next = e.target.value as "TEE_TIMES" | "SHOTGUN";
+              setFormat(next);
+              setFormatLabel(next === "SHOTGUN" ? "Shotgun" : "Tee Times");
+            }}
+            className={fieldClass(Boolean(fieldErrors.sheetFormat))}
+            aria-invalid={Boolean(fieldErrors.sheetFormat)}
           >
             <option value="TEE_TIMES">Tee Times (normal)</option>
             <option value="SHOTGUN">Shotgun</option>
           </select>
+          <FieldError message={fieldErrors.sheetFormat} />
         </label>
         <label>
           Format of play (label on sheet)
           <input
             name="formatLabel"
-            key={format}
-            defaultValue={format === "SHOTGUN" ? "Shotgun" : "Tee Times"}
+            value={formatLabel}
+            onChange={(e) => setFormatLabel(e.target.value)}
+            className={fieldClass(Boolean(fieldErrors.formatLabel))}
+            aria-invalid={Boolean(fieldErrors.formatLabel)}
           />
+          <FieldError message={fieldErrors.formatLabel} />
         </label>
         <label>
           Notes
-          <textarea name="notes" rows={2} />
+          <textarea
+            name="notes"
+            rows={2}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className={fieldClass(Boolean(fieldErrors.notes))}
+            aria-invalid={Boolean(fieldErrors.notes)}
+          />
+          <FieldError message={fieldErrors.notes} />
         </label>
 
         {format === "TEE_TIMES" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
               First start time
-              <input name="firstTeeTime" required defaultValue="07:00" />
+              <input
+                name="firstTeeTime"
+                required
+                value={firstTeeTime}
+                onChange={(e) => setFirstTeeTime(e.target.value)}
+                className={fieldClass(Boolean(fieldErrors.firstTeeTime))}
+                aria-invalid={Boolean(fieldErrors.firstTeeTime)}
+              />
+              <FieldError message={fieldErrors.firstTeeTime} />
             </label>
             <label>
               Number of slots (10 min apart, Tee 1)
@@ -102,9 +193,13 @@ export function NewPlayingDayForm() {
                 type="number"
                 min={1}
                 max={80}
-                defaultValue={12}
+                value={slotCount}
+                onChange={(e) => setSlotCount(e.target.value)}
                 required
+                className={fieldClass(Boolean(fieldErrors.slotCount))}
+                aria-invalid={Boolean(fieldErrors.slotCount)}
               />
+              <FieldError message={fieldErrors.slotCount} />
             </label>
           </div>
         ) : (
@@ -117,7 +212,10 @@ export function NewPlayingDayForm() {
                   required
                   value={wave1}
                   onChange={(e) => onWave1Change(e.target.value)}
+                  className={fieldClass(Boolean(fieldErrors.firstTeeTime))}
+                  aria-invalid={Boolean(fieldErrors.firstTeeTime)}
                 />
+                <FieldError message={fieldErrors.firstTeeTime} />
               </label>
               <label>
                 Wave 2 start time (all tees except 6 &amp; 9)
@@ -129,7 +227,10 @@ export function NewPlayingDayForm() {
                     setWave2Touched(true);
                     setWave2(e.target.value);
                   }}
+                  className={fieldClass(Boolean(fieldErrors.secondTeeTime))}
+                  aria-invalid={Boolean(fieldErrors.secondTeeTime)}
                 />
+                <FieldError message={fieldErrors.secondTeeTime} />
               </label>
             </div>
             <p className="text-sm text-emerald-950/70">

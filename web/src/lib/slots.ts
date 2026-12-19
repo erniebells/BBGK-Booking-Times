@@ -164,7 +164,27 @@ export function parseClubDateInput(yyyyMmDd: string): Date {
   const y = Number(match[1]);
   const m = Number(match[2]);
   const d = Number(match[3]);
-  return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const parsed = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  // Any weekday is a valid playing day. Reject only impossible calendar dates
+  // (e.g. 2026-02-31) instead of letting Date.UTC roll them into the next month.
+  if (
+    parsed.getUTCFullYear() !== y ||
+    parsed.getUTCMonth() !== m - 1 ||
+    parsed.getUTCDate() !== d
+  ) {
+    throw new Error(`Invalid date "${yyyyMmDd}". Use YYYY-MM-DD.`);
+  }
+  return parsed;
+}
+
+/** True when YYYY-MM-DD is a real calendar day (any weekday). */
+export function isValidClubDateInput(yyyyMmDd: string): boolean {
+  try {
+    parseClubDateInput(yyyyMmDd);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** YYYY-MM-DD of a stored playing-day date in the club timezone. */
