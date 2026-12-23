@@ -18,24 +18,45 @@ vi.mock("./club", () => ({
 
 import {
   MEMBER_MAX_PLAYERS_PER_DAY,
-  memberMayChangeUntilTeeOff,
+  memberChangeCutoffAt,
+  memberMayChangeUntilCutoff,
 } from "./booking";
+import { parseClubDateInput } from "./slots";
 
-describe("memberMayChangeUntilTeeOff", () => {
-  const teeOff = new Date("2026-12-26T07:30:00.000Z");
+describe("memberMayChangeUntilCutoff", () => {
+  // Playing days are stored as noon UTC of the sheet calendar date.
+  const sheetDate = parseClubDateInput("2026-12-26");
+  // 17:00 Africa/Johannesburg on 25 Dec 2026 = 15:00 UTC.
+  const cutoff = new Date("2026-12-25T15:00:00.000Z");
 
-  it("allows a member change before that slot's tee-off", () => {
-    const twelveHoursBefore = new Date(teeOff.getTime() - 12 * 60 * 60 * 1000);
-    expect(memberMayChangeUntilTeeOff(teeOff, twelveHoursBefore)).toBe(true);
+  it("uses 17:00 SAST on the calendar day before the tee-sheet date", () => {
+    expect(memberChangeCutoffAt(sheetDate).toISOString()).toBe(
+      cutoff.toISOString(),
+    );
+  });
+
+  it("allows a member change or delete before 17:00 the day before", () => {
     expect(
-      memberMayChangeUntilTeeOff(teeOff, new Date(teeOff.getTime() - 1)),
+      memberMayChangeUntilCutoff(
+        sheetDate,
+        new Date("2026-12-25T14:59:59.000Z"),
+      ),
+    ).toBe(true);
+    expect(
+      memberMayChangeUntilCutoff(
+        sheetDate,
+        new Date("2026-12-24T10:00:00.000Z"),
+      ),
     ).toBe(true);
   });
 
-  it("closes the member change window at tee-off", () => {
-    expect(memberMayChangeUntilTeeOff(teeOff, teeOff)).toBe(false);
+  it("closes the window at 17:00 the day before, including on tee-sheet morning", () => {
+    expect(memberMayChangeUntilCutoff(sheetDate, cutoff)).toBe(false);
     expect(
-      memberMayChangeUntilTeeOff(teeOff, new Date(teeOff.getTime() + 1)),
+      memberMayChangeUntilCutoff(
+        sheetDate,
+        new Date("2026-12-26T05:00:00.000Z"),
+      ),
     ).toBe(false);
   });
 

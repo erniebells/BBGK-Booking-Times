@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { canBookSession } from "@/lib/auth";
 import { safeAuth } from "@/lib/safe-auth";
 import { prisma } from "@/lib/prisma";
-import { canBook } from "@/lib/booking";
+import { canBook, memberMayChangeUntilCutoff } from "@/lib/booking";
 import { formatClubDate } from "@/lib/slots";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import {
@@ -95,6 +95,11 @@ export default async function DayDetailPage({
         isAdmin={isAdmin}
         currentUserId={session.user.id}
         defaultPlayerName=""
+        memberChangesOpen={memberMayChangeUntilCutoff(
+          day.date,
+          new Date(),
+          settings.timezone,
+        )}
         viewOnlyReason={
           allowBook || isAdmin
             ? null

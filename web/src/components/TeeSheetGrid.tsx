@@ -79,6 +79,7 @@ export function TeeSheetGrid({
   currentUserId,
   defaultPlayerName,
   viewOnlyReason,
+  memberChangesOpen = true,
 }: {
   dayId: string;
   /** Sheet name (admin label); not shown in the public header stack. */
@@ -97,6 +98,11 @@ export function TeeSheetGrid({
   /** Prefill for empty-cell book; leave blank so any name can be entered. */
   defaultPlayerName?: string;
   viewOnlyReason?: string | null;
+  /**
+   * Server-computed: members may still change/delete own names
+   * (before 17:00 the day before this sheet's date). Admin ignores this.
+   */
+  memberChangesOpen?: boolean;
 }) {
   const [pauseRefresh, setPauseRefresh] = useState(false);
   const pauseCountRef = useRef(0);
@@ -151,8 +157,9 @@ export function TeeSheetGrid({
 
       {!isAdmin ? (
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
-          You may book up to 8 players on this day. You can edit or clear names
-          you booked until that tee-off time.
+          You may book up to 8 players on this day. You can change or delete
+          names you booked until 17:00 the day before this tee sheet. You cannot
+          change anyone else&apos;s names or anything else on the sheet.
         </p>
       ) : null}
 
@@ -205,8 +212,6 @@ export function TeeSheetGrid({
                           normalizePlayerNameKey(place.playerName),
                         )
                       : false;
-                    const slotOpenForMemberChange =
-                      startsAt.getTime() > Date.now();
                     return (
                       <td
                         key={pos}
@@ -218,7 +223,7 @@ export function TeeSheetGrid({
                             placeId={place.id}
                             canManage={
                               isAdmin ||
-                              (slotOpenForMemberChange &&
+                              (memberChangesOpen &&
                                 !!currentUserId &&
                                 place.ownerId === currentUserId)
                             }
