@@ -149,6 +149,13 @@ export function TeeSheetGrid({
         </p>
       )}
 
+      {!isAdmin ? (
+        <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
+          You may book up to 8 players on this day. You can edit or clear names
+          you booked until that tee-off time.
+        </p>
+      ) : null}
+
       {duplicateNames.size > 0 ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
           Duplicate: the same player name appears more than once on this sheet
@@ -198,6 +205,8 @@ export function TeeSheetGrid({
                           normalizePlayerNameKey(place.playerName),
                         )
                       : false;
+                    const slotOpenForMemberChange =
+                      startsAt.getTime() > Date.now();
                     return (
                       <td
                         key={pos}
@@ -209,7 +218,8 @@ export function TeeSheetGrid({
                             placeId={place.id}
                             canManage={
                               isAdmin ||
-                              (!!currentUserId &&
+                              (slotOpenForMemberChange &&
+                                !!currentUserId &&
                                 place.ownerId === currentUserId)
                             }
                             doubleBooked={isDouble}

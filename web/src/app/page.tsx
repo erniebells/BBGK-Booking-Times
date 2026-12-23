@@ -48,7 +48,8 @@ export default async function HomePage() {
           Use the shared club password first (view only). Complete My Details
           with your SA ID — your password becomes the last four digits. Then
           click empty Player cells on published sheets — booking is open as soon
-          as a sheet is published. Existing names cannot be changed by players.
+          as a sheet is published. You may book up to 8 players on a day, and
+          you can edit or clear names you booked until that tee-off time.
         </p>
       </section>
     </div>

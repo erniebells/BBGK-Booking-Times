@@ -23,6 +23,23 @@ export class BookingError extends Error {
 /** Registered members may book at most this many player places per playing day. */
 export const MEMBER_MAX_PLAYERS_PER_DAY = 8;
 
+/**
+ * Members may edit, clear, or cancel names they booked until that slot's
+ * tee-off (`startsAt`). The window is computed at request time from the slot
+ * already stored on the sheet — already-open published days pick this up on
+ * deploy with no per-day rewrite. Admin still bypasses.
+ */
+export const MEMBER_CHANGE_UNTIL_TEE_OFF_MESSAGE =
+  "You can change or clear names you booked until that tee time starts.";
+
+/** True while `now` is still before that slot's tee-off. */
+export function memberMayChangeUntilTeeOff(
+  startsAt: Date,
+  now: Date = new Date(),
+): boolean {
+  return startsAt.getTime() > now.getTime();
+}
+
 export function canBook(user: {
   id?: string;
   role: Role;
@@ -343,7 +360,6 @@ export async function cancelBooking(params: {
   actorId: string;
   asAdmin?: boolean;
 }) {
-  const settings = await getClubSettings();
   const now = new Date();
 
   return prisma
@@ -369,16 +385,10 @@ export async function cancelBooking(params: {
       if (!earliest) throw new BookingError("Booking has no places.");
 
       if (!params.asAdmin) {
-        if (earliest.getTime() <= now.getTime()) {
-          throw new BookingError("That tee time has already started.");
-        }
-        const deadline = new Date(
-          earliest.getTime() - settings.cancellationLeadHours * 60 * 60 * 1000,
-        );
-        if (now > deadline) {
-          throw new BookingError(
-            `Cancellations must be made at least ${settings.cancellationLeadHours} hours before the tee time.`,
-          );
+        // Previous window: settings.cancellationLeadHours before this earliest slot.
+        // Members may now cancel until that slot's tee-off.
+        if (!memberMayChangeUntilTeeOff(earliest, now)) {
+          throw new BookingError(MEMBER_CHANGE_UNTIL_TEE_OFF_MESSAGE);
         }
       }
 
@@ -428,7 +438,6 @@ export async function clearBookingPlace(params: {
   actorId: string;
   asAdmin?: boolean;
 }) {
-  const settings = await getClubSettings();
   const now = new Date();
   const asAdmin = !!params.asAdmin;
 
@@ -451,17 +460,10 @@ export async function clearBookingPlace(params: {
         );
       }
       if (!asAdmin) {
-        if (place.slot.startsAt.getTime() <= now.getTime()) {
-          throw new BookingError("That tee time has already started.");
-        }
-        const deadline = new Date(
-          place.slot.startsAt.getTime() -
-            settings.cancellationLeadHours * 60 * 60 * 1000,
-        );
-        if (now > deadline) {
-          throw new BookingError(
-            `Cancellations must be made at least ${settings.cancellationLeadHours} hours before the tee time.`,
-          );
+        // Previous window: settings.cancellationLeadHours before this slot's start.
+        // Members may now clear until that slot's tee-off.
+        if (!memberMayChangeUntilTeeOff(place.slot.startsAt, now)) {
+          throw new BookingError(MEMBER_CHANGE_UNTIL_TEE_OFF_MESSAGE);
         }
       }
 
@@ -555,8 +557,9 @@ export async function updateBookingPlaceName(params: {
           "You can only change or delete names on bookings you made.",
         );
       }
-      if (!asAdmin && place.slot.startsAt.getTime() <= now.getTime()) {
-        throw new BookingError("That tee time has already started.");
+      // Rename already used tee-off; keep that cutoff (no lead-hours window).
+      if (!asAdmin && !memberMayChangeUntilTeeOff(place.slot.startsAt, now)) {
+        throw new BookingError(MEMBER_CHANGE_UNTIL_TEE_OFF_MESSAGE);
       }
 
       const oldPlayerName = place.playerName;
