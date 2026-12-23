@@ -30,8 +30,9 @@ export default async function MyBookingsPage() {
     <div className="card-stack">
       <h1 className="font-display text-3xl text-emerald-950">My bookings</h1>
       <p className="text-sm text-emerald-950/70">
-        Players cannot remove names from the sheet. Contact the club office /
-        admin to clear a cell.
+        You may book up to 8 players on a day. Open the sheet to change or
+        delete names you booked until 17:00 the day before that tee sheet.
+        After that, contact the club office / admin.
       </p>
       {bookings.length === 0 ? (
         <p className="text-emerald-950/70">No active bookings.</p>

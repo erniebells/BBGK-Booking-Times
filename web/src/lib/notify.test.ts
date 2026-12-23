@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  BOOKING_WHATSAPP_CHANGE_RULE,
   buildAdminBookingAlertMessage,
   metaWhatsAppErrorHint,
   normalizeWhatsAppDigits,
+  withBookingWhatsAppChangeRule,
 } from "./notify";
 
 describe("normalizeWhatsAppDigits", () => {
@@ -20,6 +22,22 @@ describe("normalizeWhatsAppDigits", () => {
 
   it("strips whatsapp: prefix (Twilio-style)", () => {
     expect(normalizeWhatsAppDigits("whatsapp:+27821234567")).toBe("27821234567");
+  });
+});
+
+describe("withBookingWhatsAppChangeRule", () => {
+  it("appends the 5 PM prior-day rule to the confirm WhatsApp body", () => {
+    const body = withBookingWhatsAppChangeRule(
+      "P1: Alice · P2: Bob · P3: Open · P4: Open",
+    );
+    expect(body).toContain("P1: Alice");
+    expect(body).toContain(BOOKING_WHATSAPP_CHANGE_RULE);
+    expect(BOOKING_WHATSAPP_CHANGE_RULE).toMatch(/5 PM the day before the play/);
+  });
+
+  it("does not duplicate the rule if it is already present", () => {
+    const once = withBookingWhatsAppChangeRule("Fourball");
+    expect(withBookingWhatsAppChangeRule(once)).toBe(once);
   });
 });
 
