@@ -200,8 +200,34 @@ describe("adminUpdatePlayerProfileAction", () => {
     expect(data.whatsapp).toBe("+27821234567");
     expect(data.phone).toBe("+27821234567");
     expect(data.hnaMembershipNumber).toBeNull();
+    expect(data.homeClub).toBeNull();
     expect(data.passwordHash).toBeUndefined();
     expect(data.idNumberHash).toBeUndefined();
+  });
+
+  it("trims optional home club and accepts blank or no-home-club", async () => {
+    const withClub = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ homeClub: "  Royal Cape  " }),
+    );
+    expect(withClub.ok).toBe(true);
+    expect(update.mock.calls[0][0].data.homeClub).toBe("Royal Cape");
+
+    update.mockClear();
+    const blank = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ homeClub: "   " }),
+    );
+    expect(blank.ok).toBe(true);
+    expect(update.mock.calls[0][0].data.homeClub).toBeNull();
+
+    update.mockClear();
+    const none = await adminUpdatePlayerProfileAction(
+      null,
+      baseForm({ homeClub: "", noHomeClub: "on" }),
+    );
+    expect(none.ok).toBe(true);
+    expect(update.mock.calls[0][0].data.homeClub).toBeNull();
   });
 
   it("trims optional HNA membership number and accepts blank", async () => {

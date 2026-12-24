@@ -32,7 +32,8 @@ export default async function LoginPage({
         <ol className="mt-2 list-decimal space-y-2 pl-5">
           <li>
             <strong>First time:</strong> leave Email blank; enter the club
-            password only (view-only until you complete My Details).
+            password only (view-only until you complete My Details, including
+            home club if you are a visitor).
           </li>
           <li>
             <strong>After My Details:</strong> your email + last 4 digits of

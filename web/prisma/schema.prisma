@@ -48,6 +48,8 @@ model User {
   idLastFour          String?
   /// Optional Handicap Network Africa membership number (blank OK).
   hnaMembershipNumber String?       @map("hna_membership_number")
+  /// Optional visitor home club. Blank / none OK — player may have no Handicap Index.
+  homeClub            String?
   profileComplete     Boolean       @default(false)
   role                Role
   status              AccountStatus @default(PENDING_APPROVAL)

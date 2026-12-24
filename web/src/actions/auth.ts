@@ -14,6 +14,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getInitialMemberPassword } from "@/lib/passwords";
 import { normalizePlayerNameKey } from "@/lib/player-name";
+import { normalizeHomeClub } from "@/lib/home-club";
 
 export type ActionResult =
   | { ok: true; message?: string }
@@ -151,6 +152,10 @@ const profileSchema = z.object({
   idNumber: z.string().min(13).max(13),
   /** Optional; blank OK. Trimmed when present — no format rules. */
   hnaMembershipNumber: z.string().optional(),
+  /** Optional visitor home club; blank / none OK. */
+  homeClub: z.string().optional(),
+  /** Checkbox: player indicated they have no home club. */
+  noHomeClub: z.boolean().optional(),
 });
 
 /** Trim optional HNA number; empty / whitespace → null (not compulsory). */
@@ -176,6 +181,8 @@ export async function completeProfileAction(
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber"),
     hnaMembershipNumber: formData.get("hnaMembershipNumber") || undefined,
+    homeClub: formData.get("homeClub") || undefined,
+    noHomeClub: String(formData.get("noHomeClub") ?? "") === "on",
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0]?.message;
@@ -189,6 +196,10 @@ export async function completeProfileAction(
 
   const hnaMembershipNumber = normalizeHnaMembershipNumber(
     parsed.data.hnaMembershipNumber,
+  );
+  const homeClub = normalizeHomeClub(
+    parsed.data.homeClub,
+    parsed.data.noHomeClub,
   );
 
   const email = parsed.data.email.toLowerCase().trim();
@@ -276,6 +287,7 @@ export async function completeProfileAction(
           idNumberHash,
           idLastFour: lastFour,
           hnaMembershipNumber,
+          homeClub,
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -294,6 +306,7 @@ export async function completeProfileAction(
           idNumberHash,
           idLastFour: lastFour,
           hnaMembershipNumber,
+          homeClub,
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -314,6 +327,7 @@ export async function completeProfileAction(
         idNumberHash,
         idLastFour: lastFour,
         hnaMembershipNumber,
+        homeClub,
         profileComplete: true,
         status: AccountStatus.ACTIVE,
         emailVerifiedAt: new Date(),
@@ -407,6 +421,9 @@ const adminProfileSchema = z.object({
   idNumber: z.string().optional(),
   /** Optional; blank clears. Trimmed when present — no format rules. */
   hnaMembershipNumber: z.string().optional(),
+  /** Optional visitor home club; blank / none clears. */
+  homeClub: z.string().optional(),
+  noHomeClub: z.boolean().optional(),
 });
 
 /**
@@ -429,6 +446,8 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber") || undefined,
     hnaMembershipNumber: formData.get("hnaMembershipNumber") ?? undefined,
+    homeClub: formData.get("homeClub") ?? undefined,
+    noHomeClub: String(formData.get("noHomeClub") ?? "") === "on",
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0]?.message;
@@ -442,6 +461,10 @@ export async function adminUpdatePlayerProfileAction(
 
   const hnaMembershipNumber = normalizeHnaMembershipNumber(
     parsed.data.hnaMembershipNumber,
+  );
+  const homeClub = normalizeHomeClub(
+    parsed.data.homeClub,
+    parsed.data.noHomeClub,
   );
 
   const userId = parsed.data.userId.trim();
@@ -479,6 +502,7 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: string;
     phone: string;
     hnaMembershipNumber: string | null;
+    homeClub: string | null;
     passwordHash?: string;
     idNumberHash?: string;
     idLastFour?: string;
@@ -490,6 +514,7 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: whatsappE164,
     phone: whatsappE164,
     hnaMembershipNumber,
+    homeClub,
   };
 
   let idLastFourForAudit: string | undefined;

@@ -36,8 +36,10 @@ export default async function AdminAccountsPage({
       <p className="text-sm text-emerald-950/70">
         Each member row has <strong>Edit</strong>, <strong>Ban</strong> /
         <strong> Unban</strong>, and <strong>Reset to club password</strong>.
-        Edit opens name, email, WhatsApp, optional SA ID, and optional HNA
-        membership number. Ban blocks sign-in, registration, and placing that
+        Edit opens name, email, WhatsApp, optional SA ID, optional HNA
+        membership number, and optional visitor home club. A player with no
+        home club may not have a Handicap Index (Handicap Index stays
+        optional). Ban blocks sign-in, registration, and placing that
         playing name on any tee sheet.
       </p>
       <form className="flex gap-2">
@@ -71,6 +73,7 @@ export default async function AdminAccountsPage({
                 whatsapp: u.whatsapp,
                 phone: u.phone,
                 hnaMembershipNumber: u.hnaMembershipNumber,
+                homeClub: u.homeClub,
               }}
             />
           ),
