@@ -4,6 +4,10 @@ import { completeProfileAction } from "@/actions/auth";
 import { safeAuth } from "@/lib/safe-auth";
 import { prisma } from "@/lib/prisma";
 import { maskIdLastFour } from "@/lib/sa-id";
+import {
+  NO_HOME_CLUB_HANDICAP_NOTE,
+  playerHasNoHomeClub,
+} from "@/lib/home-club";
 import Link from "next/link";
 
 export default async function MyDetailsPage() {
@@ -21,7 +25,8 @@ export default async function MyDetailsPage() {
       <h1 className="font-display text-3xl text-emerald-950">My Details</h1>
       <p className="text-sm text-emerald-950/70">
         Enter your playing name, email, WhatsApp (international +27…), and
-        13-digit SA ID. HNA membership number is optional. Your ID is stored as
+        13-digit SA ID. HNA membership number is optional. Visitors should
+        enter a home club, or tick that they have none. Your ID is stored as
         a hash only — the UI shows the last four digits. After saving, your
         password becomes those last four digits. Booking confirmations go to
         this email and WhatsApp.
@@ -90,6 +95,36 @@ export default async function MyDetailsPage() {
             Optional — leave blank if you do not have one.
           </span>
         </label>
+        <label>
+          Home club
+          <input
+            name="homeClub"
+            autoComplete="organization"
+            placeholder="Visitor home club (optional)"
+            defaultValue={existing?.homeClub || ""}
+          />
+          <span className="mt-1 block text-xs font-normal text-emerald-950/55">
+            Visitors: enter your home club. Leave blank if you have none.
+            Boggomsbaai members can enter Boggomsbaai Golf Club.
+          </span>
+        </label>
+        <label className="flex items-center gap-2 font-medium">
+          <input
+            type="checkbox"
+            name="noHomeClub"
+            className="w-auto"
+            defaultChecked={
+              Boolean(existing?.profileComplete) &&
+              playerHasNoHomeClub(existing?.homeClub)
+            }
+          />
+          I have no home club
+        </label>
+        {(!existing || playerHasNoHomeClub(existing.homeClub)) && (
+          <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            {NO_HOME_CLUB_HANDICAP_NOTE}
+          </p>
+        )}
         <button type="submit" className="btn">
           Save and unlock booking
         </button>

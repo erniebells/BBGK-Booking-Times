@@ -15,6 +15,11 @@ import {
   formatAuditPlayerSummary,
   parseAuditMetadata,
 } from "@/lib/audit-format";
+import {
+  bookedPlayersWithoutHomeClub,
+  NO_HOME_CLUB_HANDICAP_NOTE,
+  NO_HOME_CLUB_SHEET_LABEL,
+} from "@/lib/home-club";
 
 export default async function AdminDayPage({
   params,
@@ -45,6 +50,18 @@ export default async function AdminDayPage({
     },
   });
   if (!day) notFound();
+
+  const bookedNames = day.slots.flatMap((slot) =>
+    slot.places.map((p) => p.playerName),
+  );
+  const registeredPlayers = await prisma.user.findMany({
+    where: { role: { not: "ADMIN" } },
+    select: { name: true, homeClub: true },
+  });
+  const noHomeClubOnSheet = bookedPlayersWithoutHomeClub(
+    bookedNames,
+    registeredPlayers,
+  );
 
   async function publish() {
     "use server";
@@ -133,6 +150,22 @@ export default async function AdminDayPage({
         defaultPlayerName=""
         viewOnlyReason={null}
       />
+
+      {noHomeClubOnSheet.length > 0 ? (
+        <section className="rounded-md bg-amber-50 px-3 py-3 text-sm text-amber-950">
+          <p className="font-semibold">
+            Visitors with no home club on this sheet
+          </p>
+          <p className="mt-1">{NO_HOME_CLUB_HANDICAP_NOTE}</p>
+          <ul className="mt-2 list-disc pl-5">
+            {noHomeClubOnSheet.map((row) => (
+              <li key={row.playerName}>
+                {row.playerName} · {NO_HOME_CLUB_SHEET_LABEL}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="card-stack">
         <div className="flex flex-wrap items-baseline justify-between gap-2">

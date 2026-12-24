@@ -9,6 +9,11 @@ import {
 } from "@/actions/auth";
 import { ActionForm } from "@/components/ActionForm";
 import { maskIdLastFour } from "@/lib/sa-id";
+import {
+  NO_HOME_CLUB_HANDICAP_NOTE,
+  NO_HOME_CLUB_SHEET_LABEL,
+  playerHasNoHomeClub,
+} from "@/lib/home-club";
 
 export type AdminAccountMember = {
   id: string;
@@ -21,6 +26,7 @@ export type AdminAccountMember = {
   whatsapp: string | null;
   phone: string | null;
   hnaMembershipNumber: string | null;
+  homeClub: string | null;
 };
 
 export function AdminAccountMemberRow({ user }: { user: AdminAccountMember }) {
@@ -45,6 +51,9 @@ export function AdminAccountMemberRow({ user }: { user: AdminAccountMember }) {
             {user.idLastFour
               ? ` · ID ${maskIdLastFour(user.idLastFour)}`
               : ""}
+            {playerHasNoHomeClub(user.homeClub)
+              ? ` · ${NO_HOME_CLUB_SHEET_LABEL}`
+              : ` · Home club ${user.homeClub}`}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -160,6 +169,34 @@ export function AdminAccountMemberRow({ user }: { user: AdminAccountMember }) {
               Optional — blank clears the stored number.
             </span>
           </label>
+          <label className="block text-xs text-emerald-950/70 sm:col-span-2">
+            Home club
+            <input
+              name="homeClub"
+              autoComplete="off"
+              placeholder="Visitor home club (optional)"
+              defaultValue={user.homeClub || ""}
+              className="mt-0.5 w-full"
+            />
+            <span className="mt-1 block font-normal text-emerald-900/55">
+              Optional — blank or “no home club” means this player may not have
+              a Handicap Index.
+            </span>
+          </label>
+          <label className="flex items-center gap-2 text-xs font-medium text-emerald-950/70 sm:col-span-2">
+            <input
+              type="checkbox"
+              name="noHomeClub"
+              className="w-auto"
+              defaultChecked={playerHasNoHomeClub(user.homeClub)}
+            />
+            No home club
+          </label>
+          {playerHasNoHomeClub(user.homeClub) && (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:col-span-2">
+              {NO_HOME_CLUB_HANDICAP_NOTE}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <button type="submit" className="btn text-xs">
               Save details
