@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   bookPlayerCell,
@@ -8,7 +15,12 @@ import {
   finishBookingNotify,
   updatePlayerCell,
 } from "@/actions/booking";
+import { updatePlaceHandicapIndex } from "@/actions/handicaps";
+import { formatHandicapIndex, formatPhLabel } from "@/lib/handicap";
+import { displayHandicapForSheet } from "@/lib/non-handicapped";
 import { FormMessage } from "@/components/ActionForm";
+import { PlayerNameCombobox } from "@/components/PlayerNameCombobox";
+import type { TeeSheetNameChoice } from "@/lib/player-directory";
 import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
 import { useTeeSheetLiveRefresh } from "@/hooks/useTeeSheetLiveRefresh";
 import { bookingShareMessage } from "@/lib/public-url";
@@ -17,6 +29,18 @@ import {
   normalizePlayerNameKey,
 } from "@/lib/player-name";
 import { formatClubTime } from "@/lib/slots";
+import {
+  entryFeeDisplayLines,
+  sheetNameIsCustom,
+} from "@/lib/playing-day-settings";
+import {
+  bookerPaymentLabel,
+  SNAPSCAN_PAY_URL,
+  sheetFeeNote,
+  sheetShowsBookerPayment,
+  singleFeeAmountCents,
+  snapscanPayUrl,
+} from "@/lib/booker-payment";
 
 const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
 
@@ -54,6 +78,19 @@ type Place = {
   playerName: string;
   /** Booking owner — members may edit/clear only their own. */
   ownerId?: string;
+  /** Server-computed: this viewer may correct the name in the block. */
+  canRename?: boolean;
+  handicapIndex?: number | null;
+  playingHandicapYellow?: number | null;
+  playingHandicapRed?: number | null;
+  isVisitor?: boolean;
+  nonHandicapped?: boolean;
+  canFlagVisitor?: boolean;
+  visitorFromOtherClub?: boolean;
+  payCover?: string | null;
+  payMethod?: string | null;
+  payFeeNote?: string | null;
+  paidAt?: Date | string | null;
 };
 
 type SlotRow = {
@@ -78,11 +115,23 @@ export function TeeSheetGrid({
   isAdmin,
   currentUserId,
   defaultPlayerName,
+  nameChoices = [],
   viewOnlyReason,
+  entryFee = 0,
+  paymentRequired = false,
+  teamPlayers = 4,
+  handicapAllowance = 100,
+  handicapAllowances = [100, 100, 100, 100],
+  memberChangesOpen = true,
 }: {
   dayId: string;
-  /** Sheet name (admin label); not shown in the public header stack. */
+  /** Sheet name; shown as the larger heading when it differs from the date. */
   dayTitle: string;
+  entryFee?: number;
+  paymentRequired?: boolean;
+  teamPlayers?: number;
+  handicapAllowance?: number;
+  handicapAllowances?: number[];
   clubName: string;
   dateLabel: string;
   sponsor: string | null;
@@ -96,7 +145,13 @@ export function TeeSheetGrid({
   currentUserId?: string | null;
   /** Prefill for empty-cell book; leave blank so any name can be entered. */
   defaultPlayerName?: string;
+  nameChoices?: TeeSheetNameChoice[];
   viewOnlyReason?: string | null;
+  /**
+   * Server-computed: members may still change/delete own names
+   * (before 17:00 the day before this sheet's date). Admin ignores this.
+   */
+  memberChangesOpen?: boolean;
 }) {
   const [pauseRefresh, setPauseRefresh] = useState(false);
   const pauseCountRef = useRef(0);
@@ -117,15 +172,39 @@ export function TeeSheetGrid({
   const notesText = notes?.trim() || "";
   const allPlaces = slots.flatMap((s) => s.places);
   const duplicateNames = findDuplicatePlayerNameKeys(allPlaces);
+  const namedSheet = sheetNameIsCustom(dayTitle, dateLabel);
+  const paymentOn = sheetShowsBookerPayment(paymentRequired);
+  const feeNote = sheetFeeNote(sponsor, entryFee);
+  const bookedPartyNames = currentUserId
+    ? allPlaces
+        .filter((place) => place.ownerId === currentUserId)
+        .map((place) => place.playerName)
+    : [];
+  const allowanceText =
+    teamPlayers === 4
+      ? handicapAllowances.map((n) => `${n}%`).join(" / ")
+      : `${handicapAllowance}%`;
 
   return (
     <div className="card-stack">
-      {/* v5 share/print: logo left of date; Sponsored by; bare format/notes */}
+      {/* Sheet name (when filled) and date on one line; then sponsor / format / notes */}
       <header className="teesheet-day-header" aria-label={dayTitle}>
-        <div className="teesheet-day-date-row">
-          <ClubLogoMark clubName={clubName} />
-          <h1 className="teesheet-day-date">{dateLabel}</h1>
-        </div>
+        {namedSheet ? (
+          <div className="teesheet-day-header-row">
+            <h2 className="teesheet-day-sheet-name">{dayTitle}</h2>
+            <div className="teesheet-day-date-row">
+              <ClubLogoMark clubName={clubName} />
+              <h3 className="teesheet-day-date teesheet-day-date-compact">
+                {dateLabel}
+              </h3>
+            </div>
+          </div>
+        ) : (
+          <div className="teesheet-day-date-row">
+            <ClubLogoMark clubName={clubName} />
+            <h1 className="teesheet-day-date">{dateLabel}</h1>
+          </div>
+        )}
         {sponsorText ? (
           <p className="teesheet-day-sponsor">Sponsored by: {sponsorText}</p>
         ) : null}
@@ -135,6 +214,15 @@ export function TeeSheetGrid({
         {notesText ? (
           <p className="teesheet-day-detail">{notesText}</p>
         ) : null}
+        {entryFeeDisplayLines(sponsor, entryFee).map((line) => (
+          <p key={line} className="teesheet-day-detail">
+            {line}
+          </p>
+        ))}
+        <p className="teesheet-day-detail">
+          SnapScan: {paymentRequired ? "Yes" : "No"}
+          {` · Handicap allowance: ${allowanceText}`}
+        </p>
       </header>
 
       <div className="teesheet-sponsor-bar">
@@ -148,6 +236,15 @@ export function TeeSheetGrid({
           {viewOnlyReason}
         </p>
       )}
+
+      {!isAdmin ? (
+        <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
+          You may book up to 8 players on this day. You can change or delete
+          names you booked until 17:00 the day before this tee sheet. You can
+          also correct your own name in a block. You cannot change anyone
+          else&apos;s names or anything else on the sheet.
+        </p>
+      ) : null}
 
       {duplicateNames.size > 0 ? (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -201,17 +298,53 @@ export function TeeSheetGrid({
                     return (
                       <td
                         key={pos}
-                        className={`teesheet-cell${isDouble ? " teesheet-cell-double" : ""}`}
+                        className={`teesheet-cell${isDouble ? " teesheet-cell-double" : ""}${place?.paidAt ? " teesheet-cell-paid" : ""}`}
                       >
                         {place ? (
                           <FilledCell
                             name={place.playerName}
                             placeId={place.id}
-                            canManage={
+                            handicapIndex={place.handicapIndex ?? null}
+                            playingHandicapYellow={
+                              place.playingHandicapYellow ?? null
+                            }
+                            playingHandicapRed={place.playingHandicapRed ?? null}
+                            isVisitor={Boolean(place.isVisitor)}
+                            nonHandicapped={Boolean(place.nonHandicapped)}
+                            canFlagVisitor={
+                              isAdmin && Boolean(place.canFlagVisitor)
+                            }
+                            visitorFromOtherClub={Boolean(
+                              place.visitorFromOtherClub,
+                            )}
+                            paid={Boolean(place.paidAt)}
+                            paymentLabel={
                               isAdmin ||
                               (!!currentUserId &&
                                 place.ownerId === currentUserId)
+                                ? bookerPaymentLabel({
+                                    payCover: place.payCover,
+                                    payMethod: place.payMethod,
+                                    payFeeNote: place.payFeeNote,
+                                  })
+                                : place.paidAt
+                                  ? "Paid"
+                                  : null
                             }
+                            canManage={
+                              isAdmin ||
+                              (memberChangesOpen &&
+                                !!currentUserId &&
+                                place.ownerId === currentUserId)
+                            }
+                            canRename={
+                              isAdmin ||
+                              Boolean(place.canRename) ||
+                              (memberChangesOpen &&
+                                !!currentUserId &&
+                                place.ownerId === currentUserId)
+                            }
+                            nameChoices={nameChoices}
                             doubleBooked={isDouble}
                             onBookFormPaused={setBookFormPaused}
                           />
@@ -226,6 +359,9 @@ export function TeeSheetGrid({
                             teeLabel={
                               showTeeColumn ? `Tee ${slot.teeNumber}` : undefined
                             }
+                            paymentOn={paymentOn}
+                            feeNote={feeNote}
+                            bookedPartyNames={bookedPartyNames}
                             onBookFormPaused={setBookFormPaused}
                           />
                         ) : (
@@ -301,20 +437,82 @@ function SendSheetBar({ dayId }: { dayId: string }) {
 function FilledCell({
   name,
   placeId,
+  handicapIndex,
+  playingHandicapYellow,
+  playingHandicapRed,
+  isVisitor,
+  nonHandicapped,
+  canFlagVisitor,
+  visitorFromOtherClub,
+  paymentLabel,
+  paid = false,
   canManage,
+  canRename,
+  nameChoices,
   doubleBooked,
   onBookFormPaused,
 }: {
   name: string;
   placeId: string;
+  handicapIndex: number | null;
+  playingHandicapYellow: number | null;
+  playingHandicapRed: number | null;
+  isVisitor: boolean;
+  nonHandicapped: boolean;
+  canFlagVisitor: boolean;
+  visitorFromOtherClub: boolean;
+  paymentLabel?: string | null;
+  paid?: boolean;
   canManage: boolean;
+  canRename: boolean;
+  nameChoices: TeeSheetNameChoice[];
   doubleBooked?: boolean;
   onBookFormPaused?: (paused: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
+  const [nameFilter, setNameFilter] = useState("");
+  const listedName = nameChoices.some((choice) => choice.name === name)
+    ? name
+    : "";
+  const [listedChoice, setListedChoice] = useState(listedName);
+  const filteredChoices = useMemo(() => {
+    const q = nameFilter.trim().toLowerCase();
+    const matches = q
+      ? nameChoices.filter((choice) => choice.name.toLowerCase().includes(q))
+      : nameChoices;
+    if (
+      listedChoice &&
+      !matches.some((choice) => choice.name === listedChoice)
+    ) {
+      const selected = nameChoices.find((choice) => choice.name === listedChoice);
+      return selected ? [selected, ...matches] : matches;
+    }
+    return matches;
+  }, [listedChoice, nameChoices, nameFilter]);
+  const [hiDraft, setHiDraft] = useState(
+    handicapIndex == null ? "" : formatHandicapIndex(handicapIndex),
+  );
+  const [visitorDraft, setVisitorDraft] = useState(
+    visitorFromOtherClub || isVisitor,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shown = displayHandicapForSheet({
+    handicapIndex,
+    playingHandicapYellow,
+    playingHandicapRed,
+    nonHandicapped,
+  });
+
+  async function saveHandicapIndex() {
+    setPending(true);
+    setError(null);
+    const res = await updatePlaceHandicapIndex(placeId, hiDraft);
+    setPending(false);
+    if (!res.ok) setError(res.error);
+    else window.location.reload();
+  }
 
   useEffect(() => {
     if (!editing) return;
@@ -322,15 +520,58 @@ function FilledCell({
     return () => onBookFormPaused?.(false);
   }, [editing, onBookFormPaused]);
 
-  if (editing && canManage) {
+  if (editing && canRename) {
     return (
       <div className="teesheet-book-form">
-        <input
+        {nameChoices.length > 0 ? (
+          <>
+            <input
+              value={nameFilter}
+              onChange={(e) => setNameFilter(e.target.value)}
+              placeholder="Type to find a member or regular"
+              autoComplete="off"
+              disabled={pending}
+              aria-label="Find a member or regular"
+            />
+            <select
+              value={listedChoice}
+              disabled={pending}
+              aria-label="Choose a member or regular"
+              onChange={(e) => {
+                const next = e.target.value;
+                setListedChoice(next);
+                if (next) setDraft(next);
+              }}
+            >
+              <option value="">Choose a member or regular</option>
+              {filteredChoices.map((choice) => (
+                <option key={`${choice.kind}-${choice.name}`} value={choice.name}>
+                  {choice.kind === "regular"
+                    ? `${choice.name} · Regular`
+                    : choice.name}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
+        <PlayerNameCombobox
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          aria-label="Edit player name"
+          onChange={setDraft}
+          ariaLabel="Edit player name"
           disabled={pending}
         />
+        {canFlagVisitor ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="w-auto"
+              checked={visitorDraft}
+              disabled={pending}
+              onChange={(e) => setVisitorDraft(e.target.checked)}
+            />
+            Visitor from another club
+          </label>
+        ) : null}
         {error ? (
           <span className="block text-xs text-red-700">{error}</span>
         ) : null}
@@ -342,7 +583,11 @@ function FilledCell({
             onClick={async () => {
               setPending(true);
               setError(null);
-              const res = await updatePlayerCell(placeId, draft);
+              const res = await updatePlayerCell(
+                placeId,
+                draft,
+                canFlagVisitor ? visitorDraft : undefined,
+              );
               setPending(false);
               if (!res.ok) setError(res.error);
               else window.location.reload();
@@ -357,6 +602,9 @@ function FilledCell({
             onClick={() => {
               setEditing(false);
               setDraft(name);
+              setNameFilter("");
+              setListedChoice(listedName);
+              setVisitorDraft(visitorFromOtherClub || isVisitor);
               setError(null);
             }}
           >
@@ -369,35 +617,89 @@ function FilledCell({
 
   return (
     <div
-      className={`teesheet-filled${doubleBooked ? " teesheet-filled-double" : ""}`}
+      className={`teesheet-filled${doubleBooked ? " teesheet-filled-double" : ""}${paid ? " teesheet-filled-paid" : ""}`}
       title={
         doubleBooked
           ? "Duplicate — same name appears more than once on this sheet"
           : undefined
       }
     >
-      <span>{name}</span>
+      <span className="teesheet-player-name">
+        {name}
+        {isVisitor ? (
+          <span className="teesheet-visitor-badge">Visitor</span>
+        ) : null}
+      </span>
+      <span className="teesheet-hcp-row">
+        {canManage ? (
+          <label className="teesheet-hi">
+            HI
+            <input
+              className="teesheet-hi-input"
+              value={hiDraft}
+              onChange={(e) => setHiDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void saveHandicapIndex();
+                }
+              }}
+              aria-label="Handicap index"
+              inputMode="decimal"
+              placeholder={nonHandicapped ? "10" : undefined}
+              disabled={pending}
+            />
+          </label>
+        ) : (
+          <span className="teesheet-hi">
+            HI {formatHandicapIndex(shown.handicapIndex)}
+          </span>
+        )}
+        <span className="teesheet-ph teesheet-ph-yellow">
+          Y {formatPhLabel(shown.playingHandicapYellow)}
+        </span>
+        <span className="teesheet-ph teesheet-ph-red">
+          R {formatPhLabel(shown.playingHandicapRed)}
+        </span>
+      </span>
+      {paymentLabel ? (
+        <span className="block text-[10px] leading-tight text-emerald-950/70">
+          {paymentLabel}
+        </span>
+      ) : null}
       {doubleBooked ? (
         <span className="teesheet-double-badge" aria-label="Duplicate">
           duplicate
         </span>
       ) : null}
-      {canManage ? (
-        <>
-          <button
-            type="button"
-            className="teesheet-clear"
-            disabled={pending}
-            onClick={() => {
-              setDraft(name);
-              setEditing(true);
-              setError(null);
-            }}
-          >
-            edit
-          </button>
-          <ClearButton placeId={placeId} />
-        </>
+      {canManage || canRename ? (
+        <span className="teesheet-cell-actions">
+          {canRename ? (
+            <button
+              type="button"
+              className="teesheet-clear"
+              disabled={pending}
+              onClick={() => {
+                setDraft(name);
+                setEditing(true);
+                setError(null);
+              }}
+            >
+              edit
+            </button>
+          ) : null}
+          {canManage ? <ClearButton placeId={placeId} /> : null}
+          {canManage ? (
+            <button
+              type="button"
+              className="teesheet-clear"
+              disabled={pending}
+              onClick={() => void saveHandicapIndex()}
+            >
+              save
+            </button>
+          ) : null}
+        </span>
       ) : null}
       {error ? (
         <span className="block text-xs text-red-700">{error}</span>
@@ -439,6 +741,9 @@ function EmptyCellBook({
   dateLabel,
   timeLabel,
   teeLabel,
+  paymentOn = false,
+  feeNote = "",
+  bookedPartyNames = [],
   onBookFormPaused,
 }: {
   dayId: string;
@@ -448,9 +753,14 @@ function EmptyCellBook({
   dateLabel?: string;
   timeLabel?: string;
   teeLabel?: string;
+  paymentOn?: boolean;
+  feeNote?: string;
+  bookedPartyNames?: string[];
   /** Pause live refresh while typing a name so the form is not remounted mid-entry. */
   onBookFormPaused?: (paused: boolean) => void;
 }) {
+  const [payCover, setPayCover] = useState("self");
+  const [payMethod, setPayMethod] = useState("club");
   // Hooks must run unconditionally (no early returns above this block).
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -506,13 +816,90 @@ function EmptyCellBook({
           <input type="hidden" name="slotId" value={slotId} />
           <input type="hidden" name="position" value={position} />
           <FormMessage result={bookState} />
-          <input
+          <PlayerNameCombobox
             name="playerName"
             defaultValue={defaultName}
-            placeholder="Any player name"
+            placeholder="Nickname or playing name"
             required
-            aria-label={`Player ${position} name`}
+            ariaLabel={`Player ${position} name`}
           />
+          {paymentOn ? (
+            <div className="grid gap-2 text-xs text-emerald-950">
+              {feeNote ? (
+                <p className="m-0">{feeNote}</p>
+              ) : null}
+              <fieldset className="grid gap-1">
+                <legend className="font-semibold">Who are you paying for?</legend>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="payCover"
+                    value="self"
+                    checked={payCover === "self"}
+                    onChange={() => setPayCover("self")}
+                    required
+                    className="w-auto"
+                  />
+                  Pay for myself
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="payCover"
+                    value="party"
+                    checked={payCover === "party"}
+                    onChange={() => setPayCover("party")}
+                    className="w-auto"
+                  />
+                  Pay for the people I booked
+                </label>
+                {payCover === "party" && bookedPartyNames.length > 0 ? (
+                  <p className="m-0 text-emerald-950/70">
+                    Already booked: {bookedPartyNames.join(", ")}
+                  </p>
+                ) : null}
+              </fieldset>
+              <fieldset className="grid gap-1">
+                <legend className="font-semibold">How will you pay?</legend>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="payMethod"
+                    value="club"
+                    checked={payMethod === "club"}
+                    onChange={() => setPayMethod("club")}
+                    required
+                    className="w-auto"
+                  />
+                  Pay at the club
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="payMethod"
+                    value="snapscan"
+                    checked={payMethod === "snapscan"}
+                    onChange={() => setPayMethod("snapscan")}
+                    className="w-auto"
+                  />
+                  Pay via SnapScan
+                </label>
+              </fieldset>
+              {payMethod === "snapscan" ? (
+                <p className="m-0 text-emerald-950/70">
+                  Pay via SnapScan:{" "}
+                  <a
+                    href={SNAPSCAN_PAY_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    {SNAPSCAN_PAY_URL}
+                  </a>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn tap-target" disabled={booking}>
               {booking ? "…" : "OK"}
@@ -530,6 +917,29 @@ function EmptyCellBook({
         <div className="grid gap-2">
           <FormMessage result={bookState} />
           <FormMessage result={finishState} />
+          {payMethod === "snapscan" &&
+          bookState &&
+          bookState.ok &&
+          "reference" in bookState &&
+          bookState.reference ? (
+            <p className="m-0 text-sm text-emerald-950">
+              Pay this booking via SnapScan:{" "}
+              <a
+                href={snapscanPayUrl({
+                  reference: bookState.reference,
+                  amountCents: singleFeeAmountCents(feeNote),
+                })}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                {snapscanPayUrl({
+                  reference: bookState.reference,
+                  amountCents: singleFeeAmountCents(feeNote),
+                })}
+              </a>
+            </p>
+          ) : null}
           {shareText ? (
             <ShareWhatsAppButton
               text={shareText}

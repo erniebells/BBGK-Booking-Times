@@ -6,6 +6,12 @@ import { formatClubDate, formatClubTime } from "@/lib/slots";
 import { ShareWhatsAppButton } from "@/components/ShareWhatsAppButton";
 import { bookingShareMessage } from "@/lib/public-url";
 import { getClubSettings } from "@/lib/club";
+import {
+  bookerPaymentLabel,
+  parsePayMethod,
+  singleFeeAmountCents,
+  snapscanPayUrl,
+} from "@/lib/booker-payment";
 
 export default async function MyBookingsPage() {
   const session = await auth();
@@ -30,8 +36,10 @@ export default async function MyBookingsPage() {
     <div className="card-stack">
       <h1 className="font-display text-3xl text-emerald-950">My bookings</h1>
       <p className="text-sm text-emerald-950/70">
-        Players cannot remove names from the sheet. Contact the club office /
-        admin to clear a cell.
+        You may book up to 8 players on a day. Open the sheet to change or
+        delete names you booked until 17:00 the day before that tee sheet.
+        You can also correct your own name in a block. After that, contact
+        the club office / admin.
       </p>
       {bookings.length === 0 ? (
         <p className="text-emerald-950/70">No active bookings.</p>
@@ -55,10 +63,19 @@ export default async function MyBookingsPage() {
               teeLabel,
               players,
             });
+            const paymentLabel = bookerPaymentLabel({
+              payCover: b.payCover,
+              payMethod: b.payMethod,
+              payFeeNote: b.payFeeNote,
+            });
             return (
               <li
                 key={b.id}
-                className="rounded-xl border border-emerald-900/10 bg-white/80 p-4"
+                className={`rounded-xl border p-4 ${
+                  b.paidAt
+                    ? "border-emerald-700/30 bg-emerald-200"
+                    : "border-emerald-900/10 bg-white/80"
+                }`}
               >
                 <p className="font-semibold text-emerald-950">
                   {slot?.day.title ?? "Tee time"}
@@ -72,6 +89,30 @@ export default async function MyBookingsPage() {
                   Ref {b.reference}
                 </p>
                 <p className="mt-2 text-sm">{players}</p>
+                {paymentLabel ? (
+                  <p className="mt-1 text-xs text-emerald-950/70">{paymentLabel}</p>
+                ) : null}
+                {b.paidAt ? (
+                  <p className="mt-1 text-xs font-semibold text-emerald-950">Paid</p>
+                ) : parsePayMethod(b.payMethod) === "snapscan" ? (
+                  <p className="mt-1 text-xs text-emerald-950/70">
+                    Pay via SnapScan:{" "}
+                    <a
+                      href={snapscanPayUrl({
+                        reference: b.reference,
+                        amountCents: singleFeeAmountCents(b.payFeeNote),
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline"
+                    >
+                      {snapscanPayUrl({
+                        reference: b.reference,
+                        amountCents: singleFeeAmountCents(b.payFeeNote),
+                      })}
+                    </a>
+                  </p>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {slot ? (
                     <Link

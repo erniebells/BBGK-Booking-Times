@@ -3,6 +3,9 @@
 import { useActionState, useEffect, useState } from "react";
 import { createPlayingDay, previewSlots } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
+import { DaySettingsFields } from "@/components/DaySettingsFields";
+import { FormatOfPlayFields } from "@/components/FormatOfPlayFields";
+import { defaultEntryFeeRand } from "@/lib/playing-day-settings";
 import {
   SHOTGUN_WAVE_INTERVAL_MINUTES,
   addMinutesToHhMm,
@@ -28,10 +31,11 @@ export function NewPlayingDayForm() {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [sponsor, setSponsor] = useState("");
-  const [formatLabel, setFormatLabel] = useState("Tee Times");
+  const [formatLabel, setFormatLabel] = useState("IPS");
   const [notes, setNotes] = useState("");
-  const [firstTeeTime, setFirstTeeTime] = useState("07:00");
-  const [slotCount, setSlotCount] = useState("12");
+  const [paymentRequired, setPaymentRequired] = useState(true);
+  const [firstTeeTime, setFirstTeeTime] = useState("10:00");
+  const [slotCount, setSlotCount] = useState("10");
   const [wave1, setWave1] = useState(DEFAULT_WAVE1);
   const [wave2, setWave2] = useState(
     addMinutesToHhMm(DEFAULT_WAVE1, SHOTGUN_WAVE_INTERVAL_MINUTES),
@@ -39,6 +43,13 @@ export function NewPlayingDayForm() {
   const [wave2Touched, setWave2Touched] = useState(false);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [playerCount, setPlayerCount] = useState<number>(4);
+  const [handicapAllowance, setHandicapAllowance] = useState<number>(100);
+  const [handicapAllowances, setHandicapAllowances] = useState<
+    number[]
+  >([100, 100, 100, 100]);
+  const [entryFee, setEntryFee] = useState<number>(defaultEntryFeeRand(false));
+  const [entryFeeTouched, setEntryFeeTouched] = useState(false);
 
   const fieldErrors =
     createState && !createState.ok ? createState.fieldErrors ?? {} : {};
@@ -63,6 +74,23 @@ export function NewPlayingDayForm() {
     } else {
       if (v.firstTeeTime) setFirstTeeTime(v.firstTeeTime);
       if (v.slotCount) setSlotCount(v.slotCount);
+    }
+    // Handle player count and handicap allowances
+    if (v.playerCount) setPlayerCount(Number(v.playerCount));
+    if (v.handicapAllowance != null) setHandicapAllowance(Number(v.handicapAllowance));
+    if (v.handicapAllowance_1 || v.handicapAllowance_2) {
+      setHandicapAllowances(
+        [1, 2, 3, 4].map((n) =>
+          Number(v[`handicapAllowance_${n}`] || v.handicapAllowance || 100),
+        ),
+      );
+    }
+    if (v.paymentRequired === "true" || v.paymentRequired === "false") {
+      setPaymentRequired(v.paymentRequired === "true");
+    }
+    if (v.entryFee) {
+      setEntryFee(Number(v.entryFee));
+      setEntryFeeTouched(true);
     }
   }, [createState]);
 
@@ -124,7 +152,13 @@ export function NewPlayingDayForm() {
             name="sponsor"
             placeholder="e.g. Local sponsor"
             value={sponsor}
-            onChange={(e) => setSponsor(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setSponsor(next);
+              if (!entryFeeTouched) {
+                setEntryFee(defaultEntryFeeRand(Boolean(next.trim())));
+              }
+            }}
             className={fieldClass(Boolean(fieldErrors.sponsor))}
             aria-invalid={Boolean(fieldErrors.sponsor)}
           />
@@ -138,7 +172,13 @@ export function NewPlayingDayForm() {
             onChange={(e) => {
               const next = e.target.value as "TEE_TIMES" | "SHOTGUN";
               setFormat(next);
-              setFormatLabel(next === "SHOTGUN" ? "Shotgun" : "Tee Times");
+              if (
+                formatLabel === "IPS" ||
+                formatLabel === "Tee Times" ||
+                formatLabel === "Shotgun"
+              ) {
+                setFormatLabel("IPS");
+              }
             }}
             className={fieldClass(Boolean(fieldErrors.sheetFormat))}
             aria-invalid={Boolean(fieldErrors.sheetFormat)}
@@ -148,17 +188,32 @@ export function NewPlayingDayForm() {
           </select>
           <FieldError message={fieldErrors.sheetFormat} />
         </label>
-        <label>
-          Format of play (label on sheet)
-          <input
-            name="formatLabel"
-            value={formatLabel}
-            onChange={(e) => setFormatLabel(e.target.value)}
-            className={fieldClass(Boolean(fieldErrors.formatLabel))}
-            aria-invalid={Boolean(fieldErrors.formatLabel)}
-          />
-          <FieldError message={fieldErrors.formatLabel} />
-        </label>
+        <FormatOfPlayFields
+          formatLabel={formatLabel}
+          handicapAllowance={handicapAllowance}
+          fieldErrors={fieldErrors}
+          onFormatLabel={setFormatLabel}
+          onHandicapAllowance={setHandicapAllowance}
+          onHandicapAllowances={setHandicapAllowances}
+        />
+        <DaySettingsFields
+          playerCount={playerCount}
+          handicapAllowance={handicapAllowance}
+          handicapAllowances={handicapAllowances}
+          paymentRequired={paymentRequired}
+          entryFee={entryFee}
+          sponsor={sponsor}
+          fieldErrors={fieldErrors}
+          onPlayerCount={setPlayerCount}
+          onHandicapAllowance={setHandicapAllowance}
+          onHandicapAllowances={setHandicapAllowances}
+          onPaymentRequired={setPaymentRequired}
+          showAllowance={false}
+          onEntryFee={(value) => {
+            setEntryFeeTouched(true);
+            setEntryFee(value);
+          }}
+        />
         <label>
           Notes
           <textarea
@@ -171,7 +226,6 @@ export function NewPlayingDayForm() {
           />
           <FieldError message={fieldErrors.notes} />
         </label>
-
         {format === "TEE_TIMES" ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <label>

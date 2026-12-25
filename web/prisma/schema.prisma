@@ -37,6 +37,11 @@ enum PlayingDayStatus {
   CANCELLED
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
 model User {
   id                  String        @id @default(cuid())
   email               String        @unique
@@ -48,6 +53,18 @@ model User {
   idLastFour          String?
   /// Optional Handicap Network Africa membership number (blank OK).
   hnaMembershipNumber String?       @map("hna_membership_number")
+  handicapIndex       Decimal?      @db.Decimal(4, 1)
+  handicapSyncedAt    DateTime?
+  golfMembershipNumber String?      @unique
+  dateOfBirth         DateTime?     @db.Date
+  gender              Gender?
+  greenFeesPrepaid    Boolean       @default(false)
+  isJunior            Boolean       @default(false)
+  bookingName         String?
+  homeClub            String?
+  /// True when the player is not a member of any club and plays non-handicapped.
+  nonHandicapped      Boolean       @default(false)
+  playerGroup         String?
   profileComplete     Boolean       @default(false)
   role                Role
   status              AccountStatus @default(PENDING_APPROVAL)
@@ -56,16 +73,33 @@ model User {
   updatedAt           DateTime      @updatedAt
 
   bookings           Booking[]
+  playerPlaces       BookingPlace[]      @relation("PlacePlayer")
+  regularPlayers     RegularPlayer[]
   auditLogs          AuditLog[]          @relation("AuditActor")
   verificationTokens VerificationToken[]
 }
 
 model ClubSettings {
-  id                    Int    @id @default(1)
-  clubName              String @default("Boggomsbaai Golf Club")
-  timezone              String @default("Africa/Johannesburg")
-  bookingWindowDays     Int    @default(7)
-  cancellationLeadHours Int    @default(24)
+  id                       Int       @id @default(1)
+  clubName                 String    @default("Boggomsbaai Golf Club")
+  timezone                 String    @default("Africa/Johannesburg")
+  bookingWindowDays        Int       @default(7)
+  cancellationLeadHours    Int       @default(24)
+  holes                    Int       @default(18)
+  yellowCourseRating       Decimal   @default(71.2) @db.Decimal(4, 1)
+  yellowSlopeRating        Int       @default(134)
+  yellowPar                Int       @default(72)
+  redCourseRating          Decimal   @default(67.4) @db.Decimal(4, 1)
+  redSlopeRating           Int       @default(115)
+  redPar                   Int       @default(72)
+  womenYellowCourseRating  Decimal   @default(78.0) @db.Decimal(4, 1)
+  womenYellowSlopeRating   Int       @default(146)
+  womenYellowPar           Int       @default(72)
+  womenRedCourseRating     Decimal   @default(72.7) @db.Decimal(4, 1)
+  womenRedSlopeRating      Int       @default(127)
+  womenRedPar              Int       @default(72)
+  handicapLastSyncAt       DateTime?
+  handicapLastSyncMeta     String?
 }
 
 model PlayingDay {
@@ -81,6 +115,16 @@ model PlayingDay {
   lastTeeTime     String
   intervalMinutes Int                @default(10)
   status          PlayingDayStatus   @default(DRAFT)
+  /// SnapScan on this tee sheet (Yes/No). No in-app payment buttons.
+  paymentRequired Boolean            @default(true)
+  /// Number of player places per slot (1, 2, or 4)
+  playerCount     Int                @default(4)
+  /// Default handicap allowance % applied to all players
+  handicapAllowance Decimal       @default(100)
+  /// Per-player handicap allowances when playerCount=4
+  handicapAllowances Decimal[]       @default([100, 100, 100, 100])
+  /// Entry fee in whole rand for this tee sheet
+  entryFee          Decimal            @default(160)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
 
@@ -108,6 +152,14 @@ model Booking {
   reference   String    @unique
   ownerId     String
   cancelledAt DateTime?
+  /// self = pay for the booker; party = pay for the people this booker booked.
+  payCover    String?
+  /// club = pay at the club; snapscan = pay via SnapScan.
+  payMethod   String?
+  /// Fee lines copied from the sheet at booking time.
+  payFeeNote  String?
+  /// Set when SnapScan webhook confirms payment. Unpaid stays null.
+  paidAt      DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -118,18 +170,45 @@ model Booking {
 }
 
 model BookingPlace {
-  id         String   @id @default(cuid())
-  bookingId  String
-  slotId     String
-  playerName String
-  position   Int
-  createdAt  DateTime @default(now())
+  id                     String   @id @default(cuid())
+  bookingId              String
+  slotId                 String
+  playerName             String
+  position               Int
+  playerUserId           String?
+  handicapIndex          Decimal? @db.Decimal(4, 1)
+  playingHandicapYellow  Int?
+  playingHandicapRed     Int?
+  /// Admin override: this booked non-member is a visitor from another club.
+  visitorFromOtherClub   Boolean  @default(false)
+  createdAt              DateTime @default(now())
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   slot    TeeSlot @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  player  User?   @relation("PlacePlayer", fields: [playerUserId], references: [id], onDelete: SetNull)
 
   @@unique([slotId, position])
   @@index([bookingId])
+  @@index([playerUserId])
+}
+
+model RegularPlayer {
+  id            String    @id @default(cuid())
+  dotgolfName   String    @unique
+  displayName   String
+  rounds90      Int
+  lastPlayed    DateTime  @db.Date
+  userId        String?
+  handicapIndex Decimal?  @db.Decimal(4, 1)
+  membershipNumber String?
+  importedAt    DateTime  @default(now())
+  bookingName   String?
+  homeClub      String?
+  playerGroup   String?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
 }
 
 model VerificationToken {

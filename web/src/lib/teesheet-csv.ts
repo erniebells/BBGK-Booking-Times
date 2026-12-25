@@ -39,6 +39,9 @@ export const TEESHEET_CSV_HEADERS = [
   "booking_status",
   "owner_email",
   "owner_whatsapp",
+  "handicap_index",
+  "playing_handicap_yellow",
+  "playing_handicap_red",
 ] as const;
 
 /**
@@ -103,6 +106,11 @@ export async function buildPlayingDayCsv(dayId: string): Promise<{
         place ? "active" : "",
         owner?.email ?? "",
         owner?.whatsapp || owner?.phone || "",
+        place?.handicapIndex == null ? "" : String(place.handicapIndex),
+        place?.playingHandicapYellow == null
+          ? ""
+          : String(place.playingHandicapYellow),
+        place?.playingHandicapRed == null ? "" : String(place.playingHandicapRed),
       ]);
     }
   }

@@ -215,6 +215,21 @@ export type WhatsAppTemplateBody = {
   param2: string;
 };
 
+/**
+ * Stated on the player's booking-confirm WhatsApp. Matches the 17:00
+ * Africa/Johannesburg cutoff on the calendar day before the tee-sheet date.
+ */
+export const BOOKING_WHATSAPP_CHANGE_RULE =
+  "You can change or delete the names you booked until 5 PM the day before the play.";
+
+/** Append the change-rule sentence once (WhatsApp confirm / Finished resend). */
+export function withBookingWhatsAppChangeRule(text: string): string {
+  const trimmed = text.trimEnd();
+  if (!trimmed) return BOOKING_WHATSAPP_CHANGE_RULE;
+  if (trimmed.includes(BOOKING_WHATSAPP_CHANGE_RULE)) return trimmed;
+  return `${trimmed}\n\n${BOOKING_WHATSAPP_CHANGE_RULE}`;
+}
+
 async function sendMetaWhatsAppTemplate(
   toDigits: string,
   templateBody: WhatsAppTemplateBody,
@@ -530,7 +545,7 @@ export async function notifyEmailAndWhatsApp(params: {
 /**
  * Booking confirmation / Finished sheet notify entry point.
  * Email: thanks + booked time + full tee sheet (+ optional JPEG).
- * WhatsApp template: {{1}} date+time, {{2}} fourball (Meta unchanged).
+ * WhatsApp template: {{1}} date+time, {{2}} fourball plus the 5 PM prior-day rule.
  */
 export async function sendBookingConfirmation(params: {
   email?: string | null;
@@ -541,10 +556,23 @@ export async function sendBookingConfirmation(params: {
   templateBody?: WhatsAppTemplateBody | null;
   emailAttachments?: EmailAttachment[];
 }): Promise<NotifyResult[]> {
+  // Live Meta sends use the approved template ({{1}}/{{2}}), not free-form sheet
+  // text. Put the rule in {{2}} so the booker sees it on the confirm WhatsApp.
+  const templateBody = params.templateBody
+    ? {
+        ...params.templateBody,
+        param2: withBookingWhatsAppChangeRule(params.templateBody.param2),
+      }
+    : params.templateBody;
+  const text = withBookingWhatsAppChangeRule(params.text);
   console.info(
     `[notify] sendBookingConfirmation email=${params.email ?? "(none)"} whatsapp=${params.whatsapp ?? "(none)"} smtp=${isSmtpConfigured()} wa=${isWhatsAppConfigured()} template=${env("WHATSAPP_TEMPLATE_NAME") || "(none)"} {{1}}=${params.templateBody?.param1 ?? "(none)"} attachments=${params.emailAttachments?.length ?? 0}`,
   );
-  return notifyEmailAndWhatsApp(params);
+  return notifyEmailAndWhatsApp({
+    ...params,
+    text,
+    templateBody,
+  });
 }
 
 /** Format notify results for UI messages. */

@@ -26,6 +26,14 @@ import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 import { renderTeeSheetJpegBuffer } from "@/lib/teesheet-jpeg-server";
 import { writeAudit } from "@/lib/audit";
 import type { ActionResult } from "./auth";
+import {
+  bookerPaymentLabel,
+  parsePayCover,
+  parsePayMethod,
+  sheetFeeNote,
+  sheetShowsBookerPayment,
+} from "@/lib/booker-payment";
+import { decimalToNumber } from "@/lib/playing-day-settings";
 
 async function tryTeeSheetJpegAttachment(
   dayId: string,
@@ -156,9 +164,31 @@ export async function bookPlayerCell(
   try {
     const slot = await prisma.teeSlot.findUnique({
       where: { id: slotId },
-      select: { dayId: true },
+      select: {
+        dayId: true,
+        day: {
+          select: {
+            paymentRequired: true,
+            sponsor: true,
+            entryFee: true,
+          },
+        },
+      },
     });
     if (!slot) return { ok: false, error: "Tee time not found." };
+
+    const paymentOn = sheetShowsBookerPayment(slot.day.paymentRequired);
+    const payCover = parsePayCover(String(formData.get("payCover") ?? ""));
+    const payMethod = parsePayMethod(String(formData.get("payMethod") ?? ""));
+    if (paymentOn && (!payCover || !payMethod)) {
+      return {
+        ok: false,
+        error: "Choose who you are paying for, and whether you will pay at the club or via SnapScan.",
+      };
+    }
+    const payFeeNote = paymentOn
+      ? sheetFeeNote(slot.day.sponsor, Math.round(decimalToNumber(slot.day.entryFee)))
+      : null;
 
     const booking = await bookEmptyPlace({
       ownerId: session.user.id,
@@ -167,6 +197,9 @@ export async function bookPlayerCell(
       playerName,
       actorId: session.user.id,
       asAdmin: session.user.role === "ADMIN",
+      payCover: paymentOn ? payCover : null,
+      payMethod: paymentOn ? payMethod : null,
+      payFeeNote: paymentOn ? payFeeNote : null,
     });
 
     // Always await email + WhatsApp on book (My Details contacts).
@@ -183,10 +216,16 @@ export async function bookPlayerCell(
     const notifyMsg = notify.ok
       ? ` Notify: ${notify.detail}`
       : ` Notify FAILED: ${notify.error}`;
+    const paymentLabel = bookerPaymentLabel({
+      payCover: booking.payCover,
+      payMethod: booking.payMethod,
+      payFeeNote: booking.payFeeNote,
+    });
+    const paymentMsg = paymentLabel ? ` ${paymentLabel}.` : "";
 
     return {
       ok: true,
-      message: `Place booked.${notifyMsg} Use “Finished — email / WhatsApp me this sheet” to resend, then Refresh sheet.`,
+      message: `Place booked.${paymentMsg}${notifyMsg} Use “Finished — email / WhatsApp me this sheet” to resend, then Refresh sheet.`,
       reference: booking.reference,
       notifyOk: notify.ok,
       notifyDetail: notify.ok ? notify.detail : notify.error,
@@ -307,6 +346,7 @@ export async function adminClearPlayerCell(
 export async function updatePlayerCell(
   placeId: string,
   playerName: string,
+  visitorFromOtherClub?: boolean,
 ): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Sign in required." };
@@ -317,6 +357,21 @@ export async function updatePlayerCell(
       actorId: session.user.id,
       asAdmin: session.user.role === "ADMIN",
     });
+    if (
+      typeof visitorFromOtherClub === "boolean" &&
+      session.user.role === "ADMIN"
+    ) {
+      const { matchPlayerHandicap } = await import("@/lib/handicap-place");
+      const match = await matchPlayerHandicap(playerName);
+      await prisma.bookingPlace.update({
+        where: { id: placeId },
+        data: {
+          visitorFromOtherClub: match.canFlagVisitor
+            ? visitorFromOtherClub
+            : false,
+        },
+      });
+    }
     revalidatePath("/admin", "layout");
     revalidatePath("/days", "layout");
     revalidatePath("/bookings");

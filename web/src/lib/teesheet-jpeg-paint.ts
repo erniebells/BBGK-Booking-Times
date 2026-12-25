@@ -1,4 +1,5 @@
 import type { TeeSheetJpegModel } from "./teesheet-jpeg-types";
+import { entryFeeDisplayLines } from "./playing-day-settings";
 
 /** Shared canvas size / layout for WhatsApp JPEG (client + server). */
 export const TEESHEET_JPEG_WIDTH = 1080;
@@ -6,6 +7,14 @@ const PAD_X = 24;
 const PAD_TOP = 28;
 const PAD_BOTTOM = 36;
 const ROW_H = 34;
+const HANDICAP_ROW_H = 58;
+
+function sheetRowHeight(model: TeeSheetJpegModel): number {
+  const hasHandicaps = model.slots.some((slot) =>
+    slot.handicaps?.some((h) => h != null),
+  );
+  return hasHandicaps ? HANDICAP_ROW_H : ROW_H;
+}
 const HEADER_H = 32;
 const BANNER_H = 40;
 const NAME_SIZE = 20;
@@ -175,9 +184,15 @@ export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
     : "";
   const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
+  const extraBits = [
+    ...entryFeeDisplayLines(model.sponsor, model.entryFee ?? 0),
+    `SnapScan: ${model.paymentRequired ? "Yes" : "No"}`,
+    model.handicapLabel ? `Handicap allowance: ${model.handicapLabel}` : "",
+  ].filter(Boolean);
   const maxW = TEESHEET_JPEG_WIDTH - PAD_X * 2;
   // Logo+date row → Sponsor? → bare format? → bare notes? (tight; wrap ≤2)
   let headerBlock = LOGO_SIZE + 4;
+  if (model.sheetTitle?.trim()) headerBlock += 8;
   const sponsorLines = estimateLines(
     sponsorText,
     maxW,
@@ -199,13 +214,14 @@ export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
     DETAIL_MAX_LINES,
   );
   if (notesLines) headerBlock += 1 + notesLines * DETAIL_LINE_H;
+  if (extraBits.length) headerBlock += extraBits.length * DETAIL_LINE_H;
   return (
     PAD_TOP +
     headerBlock +
     10 +
     BANNER_H +
     HEADER_H +
-    model.slots.length * ROW_H +
+    model.slots.length * sheetRowHeight(model) +
     18 +
     16 + // footer
     PAD_BOTTOM
@@ -244,22 +260,45 @@ export function paintTeeSheetJpeg(
   const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
   const logo = options.logo ?? null;
+  const sheetTitle = model.sheetTitle?.trim() || "";
 
-  // 1) Logo left of DATE — no club-name text; date dominant
-  ctx.fillStyle = "#0a3d2e";
-  ctx.font = '800 36px "Noto Serif", "Liberation Serif", Georgia, serif';
+  // 1) Optional sheet name + date on one line; otherwise logo left of DATE
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  const dateW = ctx.measureText(model.dateLabel).width;
-  const gap = logo ? 12 : 0;
-  const logoW = logo ? LOGO_SIZE : 0;
-  const groupW = logoW + gap + dateW;
-  let x = centerX - groupW / 2;
-  if (logo) {
-    ctx.drawImage(logo, x, y, LOGO_SIZE, LOGO_SIZE);
-    x += LOGO_SIZE + gap;
+  if (sheetTitle) {
+    ctx.fillStyle = "#0a3d2e";
+    ctx.font = '800 32px "Noto Serif", "Liberation Serif", Georgia, serif';
+    const titleW = ctx.measureText(sheetTitle).width;
+    ctx.font = '700 18px "Noto Serif", "Liberation Serif", Georgia, serif';
+    const dateW = ctx.measureText(model.dateLabel).width;
+    const gap = logo ? 10 : 0;
+    const logoW = logo ? 36 : 0;
+    const groupW = titleW + 16 + logoW + gap + dateW;
+    let x = centerX - groupW / 2;
+    ctx.font = '800 32px "Noto Serif", "Liberation Serif", Georgia, serif';
+    ctx.fillText(sheetTitle, x, y + LOGO_SIZE / 2);
+    x += titleW + 16;
+    if (logo) {
+      ctx.drawImage(logo, x, y + 6, 36, 36);
+      x += 36 + gap;
+    }
+    ctx.fillStyle = "rgba(10,61,46,0.8)";
+    ctx.font = '700 18px "Noto Serif", "Liberation Serif", Georgia, serif';
+    ctx.fillText(model.dateLabel, x, y + LOGO_SIZE / 2);
+  } else {
+    ctx.fillStyle = "#0a3d2e";
+    ctx.font = '800 36px "Noto Serif", "Liberation Serif", Georgia, serif';
+    const dateW = ctx.measureText(model.dateLabel).width;
+    const gap = logo ? 12 : 0;
+    const logoW = logo ? LOGO_SIZE : 0;
+    const groupW = logoW + gap + dateW;
+    let x = centerX - groupW / 2;
+    if (logo) {
+      ctx.drawImage(logo, x, y, LOGO_SIZE, LOGO_SIZE);
+      x += LOGO_SIZE + gap;
+    }
+    ctx.fillText(model.dateLabel, x, y + LOGO_SIZE / 2);
   }
-  ctx.fillText(model.dateLabel, x, y + LOGO_SIZE / 2);
   y += LOGO_SIZE + 4;
 
   // 2) SPONSOR — under date; hide when empty; wrap ≤2 centred lines
@@ -307,6 +346,15 @@ export function paintTeeSheetJpeg(
       ctx.fillText(line, centerX, y);
       y += DETAIL_LINE_H;
     }
+  }
+  const extraLines = [
+    ...entryFeeDisplayLines(model.sponsor, model.entryFee ?? 0),
+    `SnapScan: ${model.paymentRequired ? "Yes" : "No"}`,
+    model.handicapLabel ? `Handicap allowance: ${model.handicapLabel}` : "",
+  ].filter(Boolean);
+  for (const line of extraLines) {
+    ctx.fillText(line, centerX, y);
+    y += DETAIL_LINE_H;
   }
 
   ctx.textAlign = "left";
@@ -418,25 +466,26 @@ export function paintTeeSheetJpeg(
   ctx.strokeStyle = "#c9a80e";
   ctx.strokeRect(tableX + 0.5, headerY + 0.5, tableW - 1, HEADER_H - 1);
 
+  const rowH = sheetRowHeight(model);
   let rowY = headerY + HEADER_H;
   for (const slot of model.slots) {
     // TIME
-    drawCellBorder(tableX, rowY, timeW, ROW_H, "#fff8d1");
+    drawCellBorder(tableX, rowY, timeW, rowH, "#fff8d1");
     ctx.fillStyle = "#102418";
     ctx.font = '800 16px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText(slot.timeLabel, tableX + timeW / 2, rowY + ROW_H / 2);
+    ctx.fillText(slot.timeLabel, tableX + timeW / 2, rowY + rowH / 2);
     ctx.textAlign = "left";
 
     if (model.showTeeColumn) {
-      drawCellBorder(tableX + timeW, rowY, teeW, ROW_H, "#fff8d1");
+      drawCellBorder(tableX + timeW, rowY, teeW, rowH, "#fff8d1");
       ctx.fillStyle = "#102418";
       ctx.font = '800 16px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
       ctx.textAlign = "center";
       ctx.fillText(
         String(slot.teeNumber),
         tableX + timeW + teeW / 2,
-        rowY + ROW_H / 2,
+        rowY + rowH / 2,
       );
       ctx.textAlign = "left";
     }
@@ -445,8 +494,9 @@ export function paintTeeSheetJpeg(
       const px = model.showTeeColumn
         ? playersStart + i * playerW
         : tableX + timeW + i * playerW;
-      drawCellBorder(px, rowY, playerW, ROW_H, "#fffef5");
+      drawCellBorder(px, rowY, playerW, rowH, "#fffef5");
       const name = slot.players[i]?.trim();
+      const hcp = slot.handicaps?.[i];
       if (name) {
         ctx.fillStyle = "#102418";
         ctx.font = `700 ${NAME_SIZE}px "Noto Sans", "Liberation Sans", system-ui, sans-serif`;
@@ -455,15 +505,40 @@ export function paintTeeSheetJpeg(
         while (ctx.measureText(label).width > maxW && label.length > 1) {
           label = `${label.slice(0, -2)}…`;
         }
-        ctx.fillText(label, px + 8, rowY + ROW_H / 2);
+        const nameY = hcp ? rowY + 18 : rowY + rowH / 2;
+        ctx.fillText(label, px + 8, nameY);
+        if (hcp) {
+          const hi =
+            hcp.handicapIndex == null ? "—" : hcp.handicapIndex.toFixed(1);
+          ctx.font = '700 12px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
+          ctx.fillStyle = "#102418";
+          const hiLabel = `${hcp.visitor ? "Vis " : ""}HI ${hi}`;
+          ctx.fillText(hiLabel, px + 8, rowY + 38);
+          const yellow = hcp.yellow == null ? "—" : String(hcp.yellow);
+          const red = hcp.red == null ? "—" : String(hcp.red);
+          const yellowLabel = `Y ${yellow}`;
+          const redLabel = `R ${red}`;
+          let badgeX = px + 8 + ctx.measureText(hiLabel).width + 8;
+          const yellowW = Math.max(32, ctx.measureText(yellowLabel).width + 10);
+          ctx.fillStyle = "#f5d547";
+          ctx.fillRect(badgeX, rowY + 28, yellowW, 16);
+          ctx.fillStyle = "#3d3200";
+          ctx.fillText(yellowLabel, badgeX + 5, rowY + 38);
+          badgeX += yellowW + 4;
+          const redW = Math.max(32, ctx.measureText(redLabel).width + 10);
+          ctx.fillStyle = "#c62828";
+          ctx.fillRect(badgeX, rowY + 28, redW, 16);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(redLabel, badgeX + 5, rowY + 38);
+        }
       } else {
         ctx.fillStyle = "#b5a96a";
         ctx.font = '600 15px "Noto Sans", "Liberation Sans", system-ui, sans-serif';
-        ctx.fillText(EMPTY, px + 8, rowY + ROW_H / 2);
+        ctx.fillText(EMPTY, px + 8, rowY + rowH / 2);
       }
     }
 
-    rowY += ROW_H;
+    rowY += rowH;
   }
 
   // Outer table border
@@ -473,7 +548,7 @@ export function paintTeeSheetJpeg(
     tableX + 0.5,
     tableTop + 0.5,
     tableW - 1,
-    BANNER_H + HEADER_H + model.slots.length * ROW_H - 1,
+    BANNER_H + HEADER_H + model.slots.length * rowH - 1,
   );
 
   // Footer

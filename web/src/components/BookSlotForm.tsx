@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { bookTeeTime } from "@/actions/booking";
 import { FormMessage } from "@/components/ActionForm";
+import { PlayerNameCombobox } from "@/components/PlayerNameCombobox";
 
 export function BookSlotForm({
   slotId,
@@ -31,10 +32,11 @@ export function BookSlotForm({
       {Array.from({ length: Math.min(4, maxPlaces) }, (_, i) => (
         <label key={i} className="text-sm font-medium">
           Player {i + 1}
-          <input
+          <PlayerNameCombobox
             name={`player${i + 1}`}
             defaultValue={i === 0 ? defaultName : ""}
             required={i === 0}
+            ariaLabel={`Player ${i + 1} name`}
           />
         </label>
       ))}

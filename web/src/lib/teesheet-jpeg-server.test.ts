@@ -17,6 +17,12 @@ const sampleModel: TeeSheetJpegModel = {
       timeLabel: "07:30",
       teeNumber: 1,
       players: ["Alice", null, null, null],
+      handicaps: [
+        { handicapIndex: 12.6, yellow: 14, red: 8, visitor: false },
+        null,
+        null,
+        null,
+      ],
     },
     {
       timeLabel: "07:40",

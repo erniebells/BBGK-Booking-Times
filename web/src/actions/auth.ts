@@ -13,7 +13,21 @@ import { AccountStatus, Role } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getInitialMemberPassword } from "@/lib/passwords";
-import { normalizePlayerNameKey } from "@/lib/player-name";
+import { hasPlayingName, normalizePlayerNameKey } from "@/lib/player-name";
+import { presentPlayerName } from "@/lib/player-directory";
+import {
+  findClubMemberChoice,
+  isListedClubMemberName,
+  loadClubMemberChoices,
+  loadClubMemberDirectory,
+  normalizeHomeClub,
+} from "@/lib/club-members";
+import { CLUB_DISPLAY_NAME } from "@/lib/club";
+import { toHandicapNumber } from "@/lib/handicap";
+import {
+  ALREADY_REGISTERED_WARNING,
+  findBlockingRegistrationDuplicate,
+} from "@/lib/registration-duplicate";
 
 export type ActionResult =
   | { ok: true; message?: string }
@@ -145,7 +159,7 @@ export async function logoutAction() {
 }
 
 const profileSchema = z.object({
-  name: z.string().min(2).max(80),
+  name: z.string().min(1).max(80).refine(hasPlayingName, "Enter a playing name."),
   email: z.string().email("Enter a valid email address (e.g. name@example.com)."),
   whatsapp: z.string().min(8).max(20),
   idNumber: z.string().min(13).max(13),
@@ -170,8 +184,21 @@ export async function completeProfileAction(
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Sign in first." };
 
+  const clubMember = String(formData.get("clubMember") ?? "").trim();
+  if (clubMember !== "yes" && clubMember !== "no") {
+    return {
+      ok: false,
+      error: "Say whether you are a member at Boggomsbaai Golf Club.",
+    };
+  }
+
+  const chosenName =
+    clubMember === "yes"
+      ? String(formData.get("memberName") || formData.get("name") || "")
+      : String(formData.get("name") || "");
+
   const parsed = profileSchema.safeParse({
-    name: formData.get("name"),
+    name: chosenName,
     email: formData.get("email"),
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber"),
@@ -187,9 +214,79 @@ export async function completeProfileAction(
     };
   }
 
-  const hnaMembershipNumber = normalizeHnaMembershipNumber(
-    parsed.data.hnaMembershipNumber,
-  );
+  const memberChoices = await loadClubMemberChoices();
+  let homeClub: string | null = null;
+  let listingHandicap: number | null = null;
+  let listingMembershipNumber: string | null = null;
+  let nonHandicapped = false;
+  if (clubMember === "yes") {
+    if (!isListedClubMemberName(parsed.data.name, memberChoices)) {
+      return {
+        ok: false,
+        error: "Choose your name from the Boggomsbaai member list.",
+      };
+    }
+    homeClub = CLUB_DISPLAY_NAME;
+    const listing = await prisma.regularPlayer.findMany({
+      select: {
+        displayName: true,
+        bookingName: true,
+        dotgolfName: true,
+        handicapIndex: true,
+        membershipNumber: true,
+        user: {
+          select: { golfMembershipNumber: true, hnaMembershipNumber: true },
+        },
+      },
+    });
+    const nameKey = normalizePlayerNameKey(parsed.data.name);
+    const listingHit = listing.find((row) =>
+      [row.displayName, row.bookingName, row.dotgolfName]
+        .filter(Boolean)
+        .some((value) => {
+          const raw = String(value);
+          return (
+            normalizePlayerNameKey(raw) === nameKey ||
+            normalizePlayerNameKey(presentPlayerName(raw)) === nameKey
+          );
+        }),
+    );
+    listingHandicap = toHandicapNumber(listingHit?.handicapIndex);
+    listingMembershipNumber =
+      listingHit?.membershipNumber?.trim() ||
+      listingHit?.user?.hnaMembershipNumber?.trim() ||
+      listingHit?.user?.golfMembershipNumber?.trim() ||
+      null;
+  } else {
+    if (!hasPlayingName(parsed.data.name)) {
+      return { ok: false, error: "Enter a playing name." };
+    }
+    const otherClub = String(formData.get("otherClub") ?? "").trim();
+    if (otherClub !== "yes" && otherClub !== "no") {
+      return {
+        ok: false,
+        error: "Say whether you are a member of another golf club.",
+      };
+    }
+    if (otherClub === "no") {
+      nonHandicapped = true;
+      homeClub = null;
+    } else {
+      homeClub = normalizeHomeClub(String(formData.get("homeClub") ?? ""));
+      if (!homeClub) {
+        return {
+          ok: false,
+          error:
+            "Enter your home club. This is required if you do not have an HNA number.",
+        };
+      }
+    }
+  }
+
+  const hnaMembershipNumber = nonHandicapped
+    ? null
+    : listingMembershipNumber ||
+      normalizeHnaMembershipNumber(parsed.data.hnaMembershipNumber);
 
   const email = parsed.data.email.toLowerCase().trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -242,6 +339,22 @@ export async function completeProfileAction(
     return { ok: false, error: "An account with that email already exists." };
   }
 
+  const provisional =
+    Boolean(session.user.provisional) ||
+    session.user.id === "provisional-viewer";
+  const duplicate = await findBlockingRegistrationDuplicate({
+    email,
+    whatsappE164,
+    idNumberHash,
+    hnaMembershipNumber,
+    clubMemberName: clubMember === "yes" ? parsed.data.name.trim() : null,
+    provisional,
+    currentUserId: provisional ? null : session.user.id,
+  });
+  if (duplicate) {
+    return { ok: false, error: ALREADY_REGISTERED_WARNING };
+  }
+
   // Banned playing name cannot be re-used to register a new profile.
   const playingName = parsed.data.name.trim();
   const bannedSameName = await prisma.user.findMany({
@@ -276,6 +389,9 @@ export async function completeProfileAction(
           idNumberHash,
           idLastFour: lastFour,
           hnaMembershipNumber,
+          homeClub,
+          nonHandicapped,
+          handicapIndex: nonHandicapped ? null : (listingHandicap ?? undefined),
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -294,6 +410,9 @@ export async function completeProfileAction(
           idNumberHash,
           idLastFour: lastFour,
           hnaMembershipNumber,
+          homeClub,
+          nonHandicapped,
+          handicapIndex: nonHandicapped ? null : (listingHandicap ?? undefined),
           profileComplete: true,
           role: Role.MEMBER,
           status: AccountStatus.ACTIVE,
@@ -314,6 +433,9 @@ export async function completeProfileAction(
         idNumberHash,
         idLastFour: lastFour,
         hnaMembershipNumber,
+        homeClub,
+        nonHandicapped,
+        handicapIndex: nonHandicapped ? null : (listingHandicap ?? undefined),
         profileComplete: true,
         status: AccountStatus.ACTIVE,
         emailVerifiedAt: new Date(),
@@ -400,13 +522,21 @@ export async function adminResetPlayerProfileAction(
 
 const adminProfileSchema = z.object({
   userId: z.string().min(1),
-  name: z.string().min(2).max(80),
+  name: z
+    .string()
+    .min(1)
+    .max(80)
+    .refine(hasPlayingName, "Enter a playing name."),
   email: z.string().email("Enter a valid email address (e.g. name@example.com)."),
   whatsapp: z.string().min(8).max(20),
   /** Empty = keep existing ID hash / last-4 password. */
   idNumber: z.string().optional(),
   /** Optional; blank clears. Trimmed when present — no format rules. */
   hnaMembershipNumber: z.string().optional(),
+  homeClub: z.string().optional(),
+  nonHandicapped: z.string().optional(),
+  handicapIndex: z.string().optional(),
+  accountKind: z.string().optional(),
 });
 
 /**
@@ -429,6 +559,12 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: formData.get("whatsapp"),
     idNumber: formData.get("idNumber") || undefined,
     hnaMembershipNumber: formData.get("hnaMembershipNumber") ?? undefined,
+    homeClub: formData.get("homeClub") ?? undefined,
+    nonHandicapped: formData.get("nonHandicapped") ?? undefined,
+    handicapIndex: formData.has("handicapIndex")
+      ? String(formData.get("handicapIndex") ?? "")
+      : undefined,
+    accountKind: formData.get("accountKind") ?? undefined,
   });
   if (!parsed.success) {
     const first = parsed.error.issues[0]?.message;
@@ -479,6 +615,10 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: string;
     phone: string;
     hnaMembershipNumber: string | null;
+    homeClub?: string | null;
+    nonHandicapped?: boolean;
+    handicapIndex?: number | null;
+    role?: Role;
     passwordHash?: string;
     idNumberHash?: string;
     idLastFour?: string;
@@ -490,7 +630,43 @@ export async function adminUpdatePlayerProfileAction(
     whatsapp: whatsappE164,
     phone: whatsappE164,
     hnaMembershipNumber,
+    homeClub: normalizeHomeClub(parsed.data.homeClub),
+    nonHandicapped: parsed.data.nonHandicapped === "yes",
   };
+  const accountKind = (parsed.data.accountKind ?? "").trim();
+  if (accountKind === "visitor") {
+    data.role = Role.GUEST;
+  } else if (accountKind === "member") {
+    data.role = Role.MEMBER;
+    data.nonHandicapped = false;
+    if (data.homeClub && data.homeClub !== CLUB_DISPLAY_NAME) {
+      data.homeClub = CLUB_DISPLAY_NAME;
+    }
+  }
+  if (data.nonHandicapped) {
+    data.homeClub = null;
+    data.hnaMembershipNumber = null;
+  } else if (!data.hnaMembershipNumber) {
+    const foundMember = findClubMemberChoice(
+      data.name,
+      await loadClubMemberDirectory(),
+    );
+    if (foundMember?.membershipNumber) {
+      data.hnaMembershipNumber = foundMember.membershipNumber;
+    }
+  }
+  if (parsed.data.handicapIndex !== undefined) {
+    const rawHi = parsed.data.handicapIndex.trim();
+    if (!rawHi) {
+      data.handicapIndex = null;
+    } else {
+      const hi = toHandicapNumber(rawHi);
+      if (hi == null) {
+        return { ok: false, error: "Enter a valid handicap index." };
+      }
+      data.handicapIndex = hi;
+    }
+  }
 
   let idLastFourForAudit: string | undefined;
   if (idRaw) {
@@ -622,4 +798,48 @@ export async function adminUnbanPlayerAction(
   const userId = String(formData.get("userId") ?? "").trim();
   if (!userId) return { ok: false, error: "Missing player id." };
   return adminUnbanPlayer(userId);
+}
+
+/** Admin: delete a player account. Tee-sheet names stay; bookings move to the admin. */
+export async function adminDeletePlayer(
+  userId: string,
+): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.user || session.user.role !== "ADMIN") {
+    return { ok: false, error: "Admin only." };
+  }
+  if (userId === session.user.id) {
+    return { ok: false, error: "You cannot delete your own admin account." };
+  }
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.role === "ADMIN") {
+    return { ok: false, error: "Player not found." };
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.booking.updateMany({
+      where: { ownerId: userId },
+      data: { ownerId: session.user.id },
+    });
+    await tx.user.delete({ where: { id: userId } });
+  });
+
+  await writeAudit({
+    actorId: session.user.id,
+    action: "player.delete",
+    entityType: "User",
+    entityId: userId,
+    metadata: { name: user.name, email: user.email },
+  });
+  revalidatePath("/admin/accounts");
+  return { ok: true, message: "Player deleted." };
+}
+
+export async function adminDeletePlayerAction(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const userId = String(formData.get("userId") ?? "").trim();
+  if (!userId) return { ok: false, error: "Missing player id." };
+  return adminDeletePlayer(userId);
 }

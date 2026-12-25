@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminAccountMemberRow } from "@/components/AdminAccountMemberRow";
+import { accountHeadingRole } from "@/lib/account-heading";
+import { loadClubMemberDirectory } from "@/lib/club-members";
+import { toHandicapNumber } from "@/lib/handicap";
 
 export default async function AdminAccountsPage({
   searchParams,
@@ -26,6 +29,7 @@ export default async function AdminAccountsPage({
     orderBy: { name: "asc" },
     take: 50,
   });
+  const members = await loadClubMemberDirectory();
 
   return (
     <div className="card-stack">
@@ -35,10 +39,13 @@ export default async function AdminAccountsPage({
       <h1 className="font-display text-3xl text-emerald-950">Accounts</h1>
       <p className="text-sm text-emerald-950/70">
         Each member row has <strong>Edit</strong>, <strong>Ban</strong> /
-        <strong> Unban</strong>, and <strong>Reset to club password</strong>.
-        Edit opens name, email, WhatsApp, optional SA ID, and optional HNA
-        membership number. Ban blocks sign-in, registration, and placing that
-        playing name on any tee sheet.
+        <strong> Unban</strong>, <strong>Reset to club password</strong>, and{" "}
+        <strong>Delete</strong>. Edit opens name, email, WhatsApp, optional SA
+        ID, handicap index, the Boggomsbaai member list, and optional HNA
+        membership number. Choosing a club member fills the listed name,
+        handicap index, and HNA membership number. Ban blocks sign-in,
+        registration, and placing that playing name on any tee sheet. Delete
+        removes the account; names already on tee sheets stay.
       </p>
       <form className="flex gap-2">
         <input name="q" defaultValue={q} placeholder="Search name or email" />
@@ -60,17 +67,22 @@ export default async function AdminAccountsPage({
           ) : (
             <AdminAccountMemberRow
               key={u.id}
+              members={members}
               user={{
                 id: u.id,
                 name: u.name,
                 email: u.email,
                 role: u.role,
+                headingRole: accountHeadingRole(u),
                 status: u.status,
                 profileComplete: u.profileComplete,
                 idLastFour: u.idLastFour,
                 whatsapp: u.whatsapp,
                 phone: u.phone,
                 hnaMembershipNumber: u.hnaMembershipNumber,
+                homeClub: u.homeClub,
+                nonHandicapped: u.nonHandicapped,
+                handicapIndex: toHandicapNumber(u.handicapIndex),
               }}
             />
           ),

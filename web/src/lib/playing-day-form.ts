@@ -15,6 +15,14 @@ export const CREATE_DAY_FORM_KEYS = [
   "firstTeeTime",
   "secondTeeTime",
   "slotCount",
+  "playerCount",
+  "handicapAllowance",
+  "handicapAllowance_1",
+  "handicapAllowance_2",
+  "handicapAllowance_3",
+  "handicapAllowance_4",
+  "paymentRequired",
+  "entryFee",
 ] as const;
 
 export const EDIT_DAY_FORM_KEYS = [
@@ -24,6 +32,14 @@ export const EDIT_DAY_FORM_KEYS = [
   "sponsor",
   "formatLabel",
   "notes",
+  "playerCount",
+  "handicapAllowance",
+  "handicapAllowance_1",
+  "handicapAllowance_2",
+  "handicapAllowance_3",
+  "handicapAllowance_4",
+  "paymentRequired",
+  "entryFee",
 ] as const;
 
 export function formString(formData: FormData, key: string): string {

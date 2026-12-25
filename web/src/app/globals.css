@@ -50,11 +50,37 @@ textarea {
   font-size: 16px; /* avoid iOS zoom */
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: rgb(16 36 24 / 0.38);
+  font-style: italic;
+}
+
 label {
   display: grid;
   gap: 0.35rem;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  accent-color: var(--fairway);
+  flex-shrink: 0;
+}
+
+label:has(> input[type="radio"]),
+label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 input.field-invalid,
@@ -110,6 +136,28 @@ textarea.field-invalid {
   /* Allow tee-sheet wrap to shrink so overflow-x:auto can scroll */
   min-width: 0;
   width: 100%;
+}
+
+.admin-uncertain-hi-row {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid rgb(16 36 24 / 0.1);
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.8);
+  padding: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.admin-uncertain-hi-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+@media (min-width: 720px) {
+  .admin-uncertain-hi-actions {
+    grid-template-columns: minmax(12rem, 1fr) auto minmax(7rem, 8rem) auto;
+    align-items: end;
+  }
 }
 
 .app-main {
@@ -227,6 +275,28 @@ textarea.field-invalid {
   min-width: 0;
 }
 
+.teesheet-day-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45rem 0.85rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.teesheet-day-sheet-name {
+  margin: 0;
+  font-family: var(--font-display), Fraunces, Georgia, serif;
+  font-size: clamp(1.7rem, 5.6vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.12;
+  color: #0a3d2e;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .teesheet-day-date-row {
   display: flex;
   align-items: center;
@@ -235,6 +305,11 @@ textarea.field-invalid {
   margin: 0;
   max-width: 100%;
   min-width: 0;
+}
+
+.teesheet-day-date-compact {
+  font-size: clamp(0.95rem, 3.2vw, 1.15rem);
+  font-weight: 700;
 }
 
 .teesheet-day-date {
@@ -358,8 +433,9 @@ textarea.field-invalid {
 }
 
 .teesheet-table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.92rem;
@@ -379,7 +455,8 @@ textarea.field-invalid {
   border: 1px solid #d6c56a;
   padding: 0.45rem 0.5rem;
   vertical-align: middle;
-  min-width: 7.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Sticky TIME only on wider screens — sticky + touch swipe fights on phones */
@@ -395,6 +472,8 @@ textarea.field-invalid {
 @media (max-width: 767px) {
   .teesheet-table {
     min-width: 720px;
+    width: max-content;
+    table-layout: auto;
     font-size: 0.95rem;
   }
 
@@ -428,15 +507,120 @@ textarea.field-invalid {
 
 .teesheet-filled {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-height: 1.75rem;
+}
+
+.teesheet-player-name {
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  min-height: 1.75rem;
+  font-weight: 700;
+}
+
+.teesheet-cell-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.teesheet-hcp-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.teesheet-hi {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #102418;
+}
+
+.teesheet-hi-input {
+  width: 3.1rem;
+  min-height: 1.4rem;
+  padding: 0 0.15rem;
+  border: 0;
+  border-bottom: 1px solid rgb(16 36 24 / 0.35);
+  border-radius: 0;
+  background: transparent;
+  color: #102418;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.teesheet-ph {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.1rem;
+  justify-content: center;
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.teesheet-ph-yellow {
+  background: #f5d547;
+  color: #3d3200;
+}
+
+.teesheet-ph-red {
+  background: #c62828;
+  color: #fff;
+}
+
+.teesheet-visitor-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #5c3b00;
+  background: #ffe0b2;
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.teesheet-hi-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.teesheet-hi-edit input {
+  width: 4.2rem;
+  min-height: 32px;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.teesheet-filled .teesheet-hi-input {
+  width: 3.1rem;
 }
 
 .teesheet-cell-double {
   background: #fde8e8 !important;
   box-shadow: inset 0 0 0 2px #c62828;
+}
+
+.teesheet-cell-paid {
+  background: #b7e4c7;
+}
+
+.teesheet-filled-paid {
+  background: #b7e4c7;
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.25rem;
 }
 
 .teesheet-filled-double {
@@ -484,6 +668,51 @@ textarea.field-invalid {
 .teesheet-book-form input {
   padding: 0.55rem 0.65rem;
   font-size: 16px;
+}
+
+.player-combobox {
+  position: relative;
+  width: 100%;
+}
+
+.player-combobox-list {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  max-height: 16rem;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid rgb(16 36 24 / 0.18);
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 24px rgb(16 36 24 / 0.16);
+}
+
+.player-combobox-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  background: transparent;
+  color: #102418;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-combobox-option.is-active,
+.player-combobox-option:hover {
+  background: #fff3b0;
+}
+
+.player-combobox-kind {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgb(16 36 24 / 0.55);
+  text-transform: uppercase;
 }
 
 .teesheet-clear {

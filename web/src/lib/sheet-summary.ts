@@ -1,5 +1,7 @@
 import { prisma } from "./prisma";
 import { CLUB_DISPLAY_NAME, getClubSettings } from "./club";
+import { entryFeeDisplayLines } from "./playing-day-settings";
+import { bookerPaymentLabel } from "./booker-payment";
 import {
   formatClubDate,
   formatClubTimeHhMm,
@@ -94,7 +96,15 @@ export async function buildDaySheetSummary(
             where: { booking: { cancelledAt: null } },
             orderBy: { position: "asc" },
             include: {
-              booking: { select: { ownerId: true, cancelledAt: true } },
+              booking: {
+                select: {
+                  ownerId: true,
+                  cancelledAt: true,
+                  payCover: true,
+                  payMethod: true,
+                  payFeeNote: true,
+                },
+              },
             },
           },
         },
@@ -157,6 +167,30 @@ export async function buildDaySheetSummary(
   lines.push(`Format of play: ${formatOfPlay}`);
   if (day.sponsor) lines.push(`Sponsor: ${day.sponsor}`);
   if (day.notes?.trim()) lines.push(`Notes: ${day.notes.trim()}`);
+  lines.push(
+    ...entryFeeDisplayLines(day.sponsor, Number(day.entryFee ?? 0)),
+  );
+  lines.push(`SnapScan: ${day.paymentRequired ? "Yes" : "No"}`);
+  if (forUserId) {
+    const paymentLines = day.slots.flatMap((slot) =>
+      slot.places
+        .filter((place) => place.booking.ownerId === forUserId)
+        .map((place) =>
+          bookerPaymentLabel({
+            payCover: place.booking.payCover,
+            payMethod: place.booking.payMethod,
+            payFeeNote: place.booking.payFeeNote,
+          }),
+        )
+        .filter((line): line is string => Boolean(line)),
+    );
+    const uniquePayment = [...new Set(paymentLines)];
+    if (uniquePayment.length > 0) {
+      lines.push("");
+      lines.push("Your payment choice:");
+      lines.push(...uniquePayment);
+    }
+  }
 
   // Highlight this player's tee time(s) with the full fourball roster
   // so they know who they play with (not only their own name).

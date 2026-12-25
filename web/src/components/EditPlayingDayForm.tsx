@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { updatePlayingDayDetails } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
+import { DaySettingsFields } from "@/components/DaySettingsFields";
+import { FormatOfPlayFields } from "@/components/FormatOfPlayFields";
 
 function fieldClass(invalid: boolean): string | undefined {
   return invalid ? "field-invalid" : undefined;
@@ -21,6 +23,11 @@ export function EditPlayingDayForm({
   sponsor,
   formatLabel,
   notes,
+  playerCount,
+  handicapAllowance,
+  handicapAllowances,
+  paymentRequired,
+  entryFee,
 }: {
   dayId: string;
   title: string;
@@ -28,6 +35,11 @@ export function EditPlayingDayForm({
   sponsor: string;
   formatLabel: string;
   notes: string;
+  playerCount: number;
+  handicapAllowance: number;
+  handicapAllowances: number[];
+  paymentRequired: boolean;
+  entryFee: number;
 }) {
   const [state, formAction, pending] = useActionState(
     updatePlayingDayDetails,
@@ -38,6 +50,14 @@ export function EditPlayingDayForm({
   const [sponsorValue, setSponsorValue] = useState(sponsor);
   const [formatLabelValue, setFormatLabelValue] = useState(formatLabel);
   const [notesValue, setNotesValue] = useState(notes);
+  const [playerCountValue, setPlayerCountValue] = useState(playerCount);
+  const [handicapAllowanceValue, setHandicapAllowanceValue] =
+    useState(handicapAllowance);
+  const [handicapAllowancesValue, setHandicapAllowancesValue] =
+    useState(handicapAllowances);
+  const [paymentRequiredValue, setPaymentRequiredValue] =
+    useState(paymentRequired);
+  const [entryFeeValue, setEntryFeeValue] = useState(entryFee);
 
   const fieldErrors = state && !state.ok ? state.fieldErrors ?? {} : {};
 
@@ -49,6 +69,21 @@ export function EditPlayingDayForm({
     setSponsorValue(v.sponsor ?? "");
     setFormatLabelValue(v.formatLabel ?? "");
     setNotesValue(v.notes ?? "");
+    if (v.playerCount) setPlayerCountValue(Number(v.playerCount));
+    if (v.handicapAllowance) {
+      setHandicapAllowanceValue(Number(v.handicapAllowance));
+    }
+    if (v.handicapAllowance_1) {
+      setHandicapAllowancesValue(
+        [1, 2, 3, 4].map((n) =>
+          Number(v[`handicapAllowance_${n}`] || v.handicapAllowance || 100),
+        ),
+      );
+    }
+    if (v.paymentRequired === "true" || v.paymentRequired === "false") {
+      setPaymentRequiredValue(v.paymentRequired === "true");
+    }
+    if (v.entryFee) setEntryFeeValue(Number(v.entryFee));
   }, [state]);
 
   return (
@@ -61,9 +96,9 @@ export function EditPlayingDayForm({
       </Link>
       <h1 className="font-display text-3xl text-emerald-950">Edit tee sheet</h1>
       <p className="text-sm text-emerald-950/70">
-        Change the date, sheet name, sponsor, format of play, or notes. Slots
-        and bookings stay; moving the date keeps the same tee times on the new
-        day.
+        Change the date, sheet name, sponsor, format of play, team players,
+        handicap allowance, SnapScan, entry fee, or notes. Slots and bookings
+        stay; moving the date keeps the same tee times on the new day.
       </p>
       <form action={formAction} className="card-stack" noValidate>
         <FormMessage result={state} />
@@ -107,20 +142,29 @@ export function EditPlayingDayForm({
           />
           <FieldError message={fieldErrors.sponsor} />
         </label>
-        <label>
-          Format of play (label on sheet)
-          <input
-            name="formatLabel"
-            required
-            value={formatLabelValue}
-            onChange={(e) => setFormatLabelValue(e.target.value)}
-            maxLength={80}
-            placeholder="e.g. Tee Times, Shotgun, Stableford"
-            className={fieldClass(Boolean(fieldErrors.formatLabel))}
-            aria-invalid={Boolean(fieldErrors.formatLabel)}
-          />
-          <FieldError message={fieldErrors.formatLabel} />
-        </label>
+        <FormatOfPlayFields
+          formatLabel={formatLabelValue || "IPS"}
+          handicapAllowance={handicapAllowanceValue}
+          fieldErrors={fieldErrors}
+          onFormatLabel={setFormatLabelValue}
+          onHandicapAllowance={setHandicapAllowanceValue}
+          onHandicapAllowances={setHandicapAllowancesValue}
+        />
+        <DaySettingsFields
+          playerCount={playerCountValue}
+          handicapAllowance={handicapAllowanceValue}
+          handicapAllowances={handicapAllowancesValue}
+          paymentRequired={paymentRequiredValue}
+          entryFee={entryFeeValue}
+          sponsor={sponsorValue}
+          fieldErrors={fieldErrors}
+          onPlayerCount={setPlayerCountValue}
+          onHandicapAllowance={setHandicapAllowanceValue}
+          onHandicapAllowances={setHandicapAllowancesValue}
+          onPaymentRequired={setPaymentRequiredValue}
+          onEntryFee={setEntryFeeValue}
+          showAllowance={false}
+        />
         <label>
           Notes
           <textarea

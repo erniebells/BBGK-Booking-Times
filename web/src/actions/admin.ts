@@ -38,6 +38,15 @@ import {
   slotCountFieldError,
   teeTimeFieldError,
 } from "@/lib/playing-day-form";
+import {
+  SATURDAY_COMPETITION_FEES,
+  defaultEntryFeeRand,
+  normalizeHandicapAllowances,
+  parseEntryFeeRand,
+  parseHandicapAllowance,
+  parseSnapscanFlag,
+  parseTeamPlayerCount,
+} from "@/lib/playing-day-settings";
 import type { ActionResult } from "./auth";
 
 const clubDateSchema = z
@@ -81,6 +90,57 @@ function resolveFormat(
   return PlayingDayFormat.TEE_TIMES;
 }
 
+function readDaySettings(formData: FormData, sponsor: string | null) {
+  const fieldErrors: Record<string, string> = {};
+  const playerCount = parseTeamPlayerCount(formString(formData, "playerCount") || "4");
+  if (playerCount == null) fieldErrors.playerCount = "Choose 1, 2, or 4 players.";
+
+  const handicapAllowance = parseHandicapAllowance(
+    formString(formData, "handicapAllowance") || "100",
+  );
+  if (handicapAllowance == null) {
+    fieldErrors.handicapAllowance = "Choose a handicap allowance in 5% steps.";
+  }
+
+  const allowances = normalizeHandicapAllowances(
+    [1, 2, 3, 4].map((n) => formString(formData, `handicapAllowance_${n}`)),
+    handicapAllowance ?? 100,
+  );
+  if (playerCount === 4) {
+    for (let n = 1; n <= 4; n++) {
+      const raw = formString(formData, `handicapAllowance_${n}`);
+      if (raw && parseHandicapAllowance(raw) == null) {
+        fieldErrors[`handicapAllowance_${n}`] =
+          "Choose a handicap allowance in 5% steps.";
+      }
+    }
+  }
+
+  const snapscan = parseSnapscanFlag(
+    formString(formData, "paymentRequired") || "true",
+  );
+  if (snapscan == null) fieldErrors.paymentRequired = "Choose SnapScan Yes or No.";
+
+  const feeRaw = formString(formData, "entryFee");
+  const entryFee = sponsor
+    ? feeRaw.trim() === ""
+      ? defaultEntryFeeRand(true)
+      : parseEntryFeeRand(feeRaw)
+    : SATURDAY_COMPETITION_FEES[0].amount;
+  if (sponsor && entryFee == null) {
+    fieldErrors.entryFee = "Enter the entry fee in whole rand, with no cents.";
+  }
+
+  return {
+    fieldErrors,
+    playerCount: playerCount ?? 4,
+    handicapAllowance: handicapAllowance ?? 100,
+    handicapAllowances: allowances,
+    paymentRequired: snapscan ?? true,
+    entryFee: entryFee ?? defaultEntryFeeRand(Boolean(sponsor)),
+  };
+}
+
 export async function previewSlots(formData: FormData): Promise<
   ActionResult & { times?: string[]; rows?: string[] }
 > {
@@ -101,8 +161,8 @@ export async function previewSlots(formData: FormData): Promise<
         times: slots.map((s) => s.startTime),
       };
     }
-    const first = String(formData.get("firstTeeTime") ?? "07:00");
-    const slotCount = Number(formData.get("slotCount") || 12);
+    const first = String(formData.get("firstTeeTime") ?? "10:00");
+    const slotCount = Number(formData.get("slotCount") || 10);
     const times = generateTeeTimeSlots(first, slotCount, 10);
     return { ok: true, times, rows: times.map((t) => `${t} · Tee 1`) };
   } catch (e) {
@@ -171,6 +231,14 @@ export async function updatePlayingDayDetails(
   const sponsor = parsed.data.sponsor?.trim() || null;
   const formatLabel = parsed.data.formatLabel.trim();
   const notes = parsed.data.notes?.trim() || null;
+  const settingsFields = readDaySettings(formData, sponsor);
+  if (Object.keys(settingsFields.fieldErrors).length > 0) {
+    return dayFormFailure(
+      formData,
+      EDIT_DAY_FORM_KEYS,
+      settingsFields.fieldErrors,
+    );
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.playingDay.update({
@@ -181,6 +249,11 @@ export async function updatePlayingDayDetails(
         sponsor,
         formatLabel,
         notes,
+        playerCount: settingsFields.playerCount,
+        handicapAllowance: settingsFields.handicapAllowance,
+        handicapAllowances: settingsFields.handicapAllowances,
+        paymentRequired: settingsFields.paymentRequired,
+        entryFee: settingsFields.entryFee,
       },
     });
     if (dateChanged) {
@@ -214,6 +287,10 @@ export async function updatePlayingDayDetails(
       notes,
       dateChanged,
       slotsShifted: dateChanged ? day.slots.length : 0,
+      playerCount: settingsFields.playerCount,
+      handicapAllowance: settingsFields.handicapAllowance,
+      paymentRequired: settingsFields.paymentRequired,
+      entryFee: settingsFields.entryFee,
     },
   });
 
@@ -263,8 +340,17 @@ export async function createPlayingDay(
     });
   }
   const format = resolveFormat(parsed.data.sheetFormat);
+  const sponsor = parsed.data.sponsor?.trim() || null;
+  const settingsFields = readDaySettings(formData, sponsor);
+  if (Object.keys(settingsFields.fieldErrors).length > 0) {
+    return dayFormFailure(
+      formData,
+      CREATE_DAY_FORM_KEYS,
+      settingsFields.fieldErrors,
+    );
+  }
 
-  let firstTeeTime = "07:00";
+  let firstTeeTime = "10:00";
   let lastTeeTime = "09:00";
   let intervalMinutes = 10;
   let slotCreates: { startsAt: Date; capacity: number; teeNumber: number }[] = [];
@@ -296,8 +382,8 @@ export async function createPlayingDay(
         teeNumber: s.teeNumber,
       }));
     } else {
-      firstTeeTime = String(formData.get("firstTeeTime") ?? "07:00");
-      const slotCountRaw = String(formData.get("slotCount") || 12);
+      firstTeeTime = String(formData.get("firstTeeTime") ?? "10:00");
+      const slotCountRaw = String(formData.get("slotCount") || 10);
       const slotCount = Number(slotCountRaw);
       const timeError = teeTimeFieldError(firstTeeTime, "First start time");
       const countError = slotCountFieldError(slotCountRaw);
@@ -346,15 +432,18 @@ export async function createPlayingDay(
       date,
       type: parsed.data.type as PlayingDayType,
       format,
-      formatLabel:
-        parsed.data.formatLabel ||
-        (format === PlayingDayFormat.SHOTGUN ? "Shotgun" : "Tee Times"),
-      sponsor: parsed.data.sponsor || null,
+      formatLabel: parsed.data.formatLabel?.trim() || "IPS",
+      sponsor,
       notes: parsed.data.notes || null,
       firstTeeTime,
       lastTeeTime,
       intervalMinutes,
       status: PlayingDayStatus.DRAFT,
+      playerCount: settingsFields.playerCount,
+      handicapAllowance: settingsFields.handicapAllowance,
+      handicapAllowances: settingsFields.handicapAllowances,
+      paymentRequired: settingsFields.paymentRequired,
+      entryFee: settingsFields.entryFee,
       slots: { create: slotCreates },
     },
   });

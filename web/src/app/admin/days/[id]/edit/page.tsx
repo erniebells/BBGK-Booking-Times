@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getClubSettings } from "@/lib/club";
 import { formatClubDateInput } from "@/lib/slots";
 import { EditPlayingDayForm } from "@/components/EditPlayingDayForm";
+import { decimalToNumber } from "@/lib/playing-day-settings";
 
 export default async function EditPlayingDayPage({
   params,
@@ -20,9 +21,10 @@ export default async function EditPlayingDayPage({
   ]);
   if (!day) notFound();
 
-  const formatLabel =
-    day.formatLabel ||
-    (day.format === "SHOTGUN" ? "Shotgun" : "Tee Times");
+  const formatLabel = day.formatLabel || "IPS";
+  const allowances = (day.handicapAllowances ?? []).map((n) =>
+    decimalToNumber(n),
+  );
 
   return (
     <EditPlayingDayForm
@@ -32,6 +34,13 @@ export default async function EditPlayingDayPage({
       sponsor={day.sponsor ?? ""}
       formatLabel={formatLabel}
       notes={day.notes ?? ""}
+      playerCount={day.playerCount}
+      handicapAllowance={decimalToNumber(day.handicapAllowance)}
+      handicapAllowances={
+        allowances.length === 4 ? allowances : [100, 100, 100, 100]
+      }
+      paymentRequired={day.paymentRequired}
+      entryFee={Math.round(decimalToNumber(day.entryFee))}
     />
   );
 }

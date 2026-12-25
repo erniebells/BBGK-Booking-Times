@@ -39,6 +39,9 @@ export default async function AdminHomePage() {
         <Link href="/admin/audit" className="btn btn-secondary">
           Audit log
         </Link>
+        <Link href="/admin/handicaps" className="btn btn-secondary">
+          Handicaps
+        </Link>
       </nav>
 
       <section className="card-stack">

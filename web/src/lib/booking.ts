@@ -10,8 +10,17 @@ import { writeAudit } from "./audit";
 import { PROVISIONAL_USER_ID } from "./auth-constants";
 import { notifyAdminBookingAlert } from "./notify";
 import { normalizePlayerNameKey } from "./player-name";
-import { formatClubDate, formatClubTimeHhMm } from "./slots";
+import {
+  CLUB_TZ,
+  combineDateAndTimeUtc,
+  formatClubDate,
+  formatClubDateInput,
+  formatClubTimeHhMm,
+  parseClubDateInput,
+} from "./slots";
 import { namesForSlot, OPEN_SEAT } from "./sheet-summary";
+import { snapshotHandicapsForPlace } from "./handicap-place";
+import { memberMayRenamePlace } from "./place-rename";
 
 export class BookingError extends Error {
   constructor(message: string) {
@@ -22,6 +31,38 @@ export class BookingError extends Error {
 
 /** Registered members may book at most this many player places per playing day. */
 export const MEMBER_MAX_PLAYERS_PER_DAY = 8;
+
+/** Club-local cutoff clock on the calendar day before the tee-sheet date. */
+export const MEMBER_CHANGE_CUTOFF_HHMM = "17:00";
+
+/**
+ * Members may change or delete names they booked until 17:00 Africa/Johannesburg
+ * on the calendar day before the playing day's date (the date on the tee sheet).
+ * Computed at request time from `PlayingDay.date` — already-open sheets pick
+ * this up on deploy with no per-day rewrite. Admin still bypasses.
+ */
+export const MEMBER_CHANGE_CUTOFF_MESSAGE =
+  "You can change or delete names you booked until 17:00 the day before this tee sheet.";
+
+/** Instant of 17:00 club time on the calendar day before `dayDate`. */
+export function memberChangeCutoffAt(
+  dayDate: Date,
+  timeZone: string = CLUB_TZ,
+): Date {
+  const sheetDay = formatClubDateInput(dayDate, timeZone);
+  const noon = parseClubDateInput(sheetDay);
+  const previousDay = new Date(noon.getTime() - 24 * 60 * 60 * 1000);
+  return combineDateAndTimeUtc(previousDay, MEMBER_CHANGE_CUTOFF_HHMM, timeZone);
+}
+
+/** True while `now` is still before 17:00 on the day before the tee-sheet date. */
+export function memberMayChangeUntilCutoff(
+  dayDate: Date,
+  now: Date = new Date(),
+  timeZone: string = CLUB_TZ,
+): boolean {
+  return now.getTime() < memberChangeCutoffAt(dayDate, timeZone).getTime();
+}
 
 export function canBook(user: {
   id?: string;
@@ -82,6 +123,9 @@ export async function bookEmptyPlace(params: {
   playerName: string;
   actorId?: string;
   asAdmin?: boolean;
+  payCover?: string | null;
+  payMethod?: string | null;
+  payFeeNote?: string | null;
 }) {
   const owner = await prisma.user.findUniqueOrThrow({
     where: { id: params.ownerId },
@@ -113,6 +157,9 @@ export async function bookEmptyPlace(params: {
         include: { day: true },
       });
       if (!slot) throw new BookingError("Tee time not found.");
+      if (params.position > slot.capacity) {
+        throw new BookingError("Invalid player position.");
+      }
       // Published = bookable now (no lead-time window). Closed/cancelled/draft stay blocked.
       if (slot.day.status !== PlayingDayStatus.PUBLISHED && !params.asAdmin) {
         throw new BookingError("This playing day is not open for booking.");
@@ -188,6 +235,9 @@ export async function bookEmptyPlace(params: {
         data: {
           reference: bookingReference(),
           ownerId: params.ownerId,
+          payCover: params.payCover ?? null,
+          payMethod: params.payMethod ?? null,
+          payFeeNote: params.payFeeNote ?? null,
           places: {
             create: [
               {
@@ -200,10 +250,22 @@ export async function bookEmptyPlace(params: {
         },
         include: { places: true },
       });
-      return { booking, dayId: slot.dayId };
+      return { booking, dayId: slot.dayId, day: slot.day };
     })
-    .then(async ({ booking, dayId }) => {
+    .then(async ({ booking, dayId, day }) => {
       const place = booking.places[0];
+      if (place) {
+        try {
+          await snapshotHandicapsForPlace({
+            placeId: place.id,
+            playerName: place.playerName,
+            position: place.position,
+            day,
+          });
+        } catch (e) {
+          console.error("[booking] handicap snapshot failed (booking kept):", e);
+        }
+      }
       await writeAudit({
         actorId: params.actorId ?? params.ownerId,
         action: "booking.place_create",
@@ -217,6 +279,8 @@ export async function bookEmptyPlace(params: {
           playerName: place?.playerName ?? name,
           placeId: place?.id ?? null,
           asAdmin: !!params.asAdmin,
+          payCover: booking.payCover,
+          payMethod: booking.payMethod,
         },
       });
 
@@ -316,6 +380,11 @@ export async function createBooking(params: {
   for (let p = 1; p <= slot.capacity; p++) {
     if (!used.has(p)) free.push(p);
   }
+  if (names.length > slot.capacity) {
+    throw new BookingError(
+      `This tee sheet allows ${slot.capacity} player${slot.capacity === 1 ? "" : "s"} per slot.`,
+    );
+  }
   if (names.length > free.length) {
     throw new BookingError(
       free.length <= 0
@@ -351,7 +420,7 @@ export async function cancelBooking(params: {
       const booking = await tx.booking.findUnique({
         where: { id: params.bookingId },
         include: {
-          places: { include: { slot: true } },
+          places: { include: { slot: { include: { day: true } } } },
         },
       });
       if (!booking) throw new BookingError("Booking not found.");
@@ -363,22 +432,20 @@ export async function cancelBooking(params: {
         );
       }
 
-      const earliest = booking.places
-        .map((p) => p.slot.startsAt)
-        .sort((a, b) => a.getTime() - b.getTime())[0];
-      if (!earliest) throw new BookingError("Booking has no places.");
+      const dayDate = booking.places[0]?.slot.day.date;
+      if (!dayDate) throw new BookingError("Booking has no places.");
 
       if (!params.asAdmin) {
-        if (earliest.getTime() <= now.getTime()) {
-          throw new BookingError("That tee time has already started.");
-        }
-        const deadline = new Date(
-          earliest.getTime() - settings.cancellationLeadHours * 60 * 60 * 1000,
-        );
-        if (now > deadline) {
-          throw new BookingError(
-            `Cancellations must be made at least ${settings.cancellationLeadHours} hours before the tee time.`,
-          );
+        // Previous window: tee-off of the earliest slot on this booking.
+        // Members may now cancel until 17:00 the day before the tee-sheet date.
+        if (
+          !memberMayChangeUntilCutoff(
+            dayDate,
+            now,
+            settings.timezone || CLUB_TZ,
+          )
+        ) {
+          throw new BookingError(MEMBER_CHANGE_CUTOFF_MESSAGE);
         }
       }
 
@@ -438,7 +505,14 @@ export async function clearBookingPlace(params: {
         where: { id: params.placeId },
         include: {
           booking: true,
-          slot: { select: { dayId: true, startsAt: true, teeNumber: true } },
+          slot: {
+            select: {
+              dayId: true,
+              startsAt: true,
+              teeNumber: true,
+              day: { select: { date: true } },
+            },
+          },
         },
       });
       if (!place) throw new BookingError("Place not found.");
@@ -451,17 +525,16 @@ export async function clearBookingPlace(params: {
         );
       }
       if (!asAdmin) {
-        if (place.slot.startsAt.getTime() <= now.getTime()) {
-          throw new BookingError("That tee time has already started.");
-        }
-        const deadline = new Date(
-          place.slot.startsAt.getTime() -
-            settings.cancellationLeadHours * 60 * 60 * 1000,
-        );
-        if (now > deadline) {
-          throw new BookingError(
-            `Cancellations must be made at least ${settings.cancellationLeadHours} hours before the tee time.`,
-          );
+        // Previous window: that slot's tee-off.
+        // Members may now clear until 17:00 the day before the tee-sheet date.
+        if (
+          !memberMayChangeUntilCutoff(
+            place.slot.day.date,
+            now,
+            settings.timezone || CLUB_TZ,
+          )
+        ) {
+          throw new BookingError(MEMBER_CHANGE_CUTOFF_MESSAGE);
         }
       }
 
@@ -535,6 +608,7 @@ export async function updateBookingPlaceName(params: {
   if (!name) throw new BookingError("Enter a player name.");
   await assertPlayerNameNotBanned(name);
   const asAdmin = !!params.asAdmin;
+  const settings = await getClubSettings();
   const now = new Date();
 
   return prisma
@@ -543,20 +617,52 @@ export async function updateBookingPlaceName(params: {
         where: { id: params.placeId },
         include: {
           booking: true,
-          slot: { select: { dayId: true, startsAt: true, teeNumber: true } },
+          slot: {
+            select: {
+              dayId: true,
+              startsAt: true,
+              teeNumber: true,
+              day: true,
+            },
+          },
         },
       });
       if (!place) throw new BookingError("Place not found.");
       if (place.booking.cancelledAt) {
         throw new BookingError("Booking already cancelled.");
       }
-      if (!asAdmin && place.booking.ownerId !== params.actorId) {
-        throw new BookingError(
-          "You can only change or delete names on bookings you made.",
-        );
-      }
-      if (!asAdmin && place.slot.startsAt.getTime() <= now.getTime()) {
-        throw new BookingError("That tee time has already started.");
+      const memberChangesOpen = memberMayChangeUntilCutoff(
+        place.slot.day.date,
+        now,
+        settings.timezone || CLUB_TZ,
+      );
+      if (!asAdmin) {
+        const actor = await tx.user.findUnique({
+          where: { id: params.actorId },
+          select: { id: true, name: true, bookingName: true },
+        });
+        const members = await tx.user.findMany({
+          where: { role: { not: Role.ADMIN }, status: AccountStatus.ACTIVE },
+          select: { id: true, name: true, bookingName: true },
+        });
+        const mayRename =
+          !!actor &&
+          memberMayRenamePlace({
+            asAdmin: false,
+            memberChangesOpen,
+            actor,
+            ownerId: place.booking.ownerId,
+            placePlayerName: place.playerName,
+            placePlayerUserId: place.playerUserId,
+            members,
+          });
+        if (!mayRename) {
+          throw new BookingError(
+            memberChangesOpen
+              ? "You can only change names on bookings you made, or correct your own name on the sheet."
+              : MEMBER_CHANGE_CUTOFF_MESSAGE,
+          );
+        }
       }
 
       const oldPlayerName = place.playerName;
@@ -573,6 +679,7 @@ export async function updateBookingPlaceName(params: {
           playerName: oldPlayerName,
           unchanged: true as const,
           asAdmin,
+          day: place.slot.day,
         };
       }
 
@@ -628,10 +735,21 @@ export async function updateBookingPlaceName(params: {
         playerName: name,
         unchanged: false as const,
         asAdmin,
+        day: place.slot.day,
       };
     })
     .then(async (result) => {
       if (!result.unchanged) {
+        try {
+          await snapshotHandicapsForPlace({
+            placeId: result.placeId,
+            playerName: result.playerName,
+            position: result.position,
+            day: result.day,
+          });
+        } catch (e) {
+          console.error("[booking] handicap snapshot failed (rename kept):", e);
+        }
         await writeAudit({
           actorId: params.actorId,
           action: "booking.place_update",

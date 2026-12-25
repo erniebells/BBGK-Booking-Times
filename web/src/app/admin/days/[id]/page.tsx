@@ -9,6 +9,16 @@ import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePlayingDayIfPast } from "@/lib/playing-days";
 import { getClubSettings, resolveClubDisplayName } from "@/lib/club";
+import { decimalToNumber } from "@/lib/playing-day-settings";
+import {
+  ensureDayHandicaps,
+  nonHandicappedFlagsForNames,
+  sheetHandicapFields,
+  visitorFlagsForNames,
+  visitorStateForPlace,
+} from "@/lib/handicap-place";
+import { normalizePlayerNameKey } from "@/lib/player-name";
+import { loadTeeSheetNameChoices } from "@/lib/player-directory";
 import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 import {
   auditMetadataMentionsDay,
@@ -26,6 +36,7 @@ export default async function AdminDayPage({
   const { id } = await params;
 
   await autoClosePlayingDayIfPast(id);
+  await ensureDayHandicaps(id);
 
   const day = await prisma.playingDay.findUnique({
     where: { id },
@@ -37,7 +48,15 @@ export default async function AdminDayPage({
             where: { booking: { cancelledAt: null } },
             orderBy: { position: "asc" },
             include: {
-              booking: { select: { ownerId: true } },
+              booking: {
+                select: {
+                  ownerId: true,
+                  payCover: true,
+                  payMethod: true,
+                  payFeeNote: true,
+                  paidAt: true,
+                },
+              },
             },
           },
         },
@@ -57,6 +76,7 @@ export default async function AdminDayPage({
   const settings = await getClubSettings();
   const clubName = resolveClubDisplayName(settings.clubName);
   const jpegModel = await buildTeeSheetJpegModel(day.id);
+  const nameChoices = await loadTeeSheetNameChoices();
 
   // Light day audit: recent logs for this sheet (PlayingDay id or metadata.dayId).
   const recentLogs = await prisma.auditLog.findMany({
@@ -117,20 +137,59 @@ export default async function AdminDayPage({
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}
         notes={day.notes}
+        entryFee={Math.round(decimalToNumber(day.entryFee))}
+        paymentRequired={day.paymentRequired}
+        teamPlayers={day.playerCount}
+        handicapAllowance={decimalToNumber(day.handicapAllowance)}
+        handicapAllowances={(day.handicapAllowances ?? []).map((n) =>
+          decimalToNumber(n),
+        )}
         showTeeColumn={day.format === "SHOTGUN"}
-        slots={day.slots.map((slot) => ({
-          ...slot,
-          places: slot.places.map((p) => ({
-            id: p.id,
-            position: p.position,
-            playerName: p.playerName,
-            ownerId: p.booking.ownerId,
-          })),
-        }))}
+        slots={await (async () => {
+          const bookedNames = day.slots.flatMap((slot) =>
+            slot.places.map((p) => p.playerName),
+          );
+          const visitorFlags = await visitorFlagsForNames(bookedNames);
+          const nonHandicappedFlags =
+            await nonHandicappedFlagsForNames(bookedNames);
+          return Promise.all(
+            day.slots.map(async (slot) => ({
+              ...slot,
+              places: await Promise.all(
+                slot.places.map(async (p) => {
+                  const visitor = await visitorStateForPlace(p);
+                  return {
+                    id: p.id,
+                    position: p.position,
+                    playerName: p.playerName,
+                    ownerId: p.booking.ownerId,
+                    payCover: p.booking.payCover,
+                    payMethod: p.booking.payMethod,
+                    payFeeNote: p.booking.payFeeNote,
+                    paidAt: p.booking.paidAt,
+                    canRename: true,
+                    ...sheetHandicapFields(p),
+                    isVisitor:
+                      visitor.isVisitor ||
+                      (visitorFlags.get(normalizePlayerNameKey(p.playerName)) ??
+                        true),
+                    canFlagVisitor: visitor.canFlagVisitor,
+                    visitorFromOtherClub: visitor.visitorFromOtherClub,
+                    nonHandicapped:
+                      nonHandicappedFlags.get(
+                        normalizePlayerNameKey(p.playerName),
+                      ) ?? false,
+                  };
+                }),
+              ),
+            })),
+          );
+        })()}
         canBook={true}
         isAdmin={true}
         currentUserId={session.user.id}
         defaultPlayerName=""
+        nameChoices={nameChoices}
         viewOnlyReason={null}
       />
 
