@@ -34,6 +34,7 @@ export function NewPlayingDayForm() {
   const [formatLabel, setFormatLabel] = useState("IPS");
   const [notes, setNotes] = useState("");
   const [paymentRequired, setPaymentRequired] = useState(true);
+  const [showPlayingHandicaps, setShowPlayingHandicaps] = useState(true);
   const [firstTeeTime, setFirstTeeTime] = useState("10:00");
   const [slotCount, setSlotCount] = useState("10");
   const [wave1, setWave1] = useState(DEFAULT_WAVE1);
@@ -87,6 +88,12 @@ export function NewPlayingDayForm() {
     }
     if (v.paymentRequired === "true" || v.paymentRequired === "false") {
       setPaymentRequired(v.paymentRequired === "true");
+    }
+    if (
+      v.showPlayingHandicaps === "true" ||
+      v.showPlayingHandicaps === "false"
+    ) {
+      setShowPlayingHandicaps(v.showPlayingHandicaps === "true");
     }
     if (v.entryFee) {
       setEntryFee(Number(v.entryFee));
@@ -201,6 +208,7 @@ export function NewPlayingDayForm() {
           handicapAllowance={handicapAllowance}
           handicapAllowances={handicapAllowances}
           paymentRequired={paymentRequired}
+          showPlayingHandicaps={showPlayingHandicaps}
           entryFee={entryFee}
           sponsor={sponsor}
           fieldErrors={fieldErrors}
@@ -208,6 +216,7 @@ export function NewPlayingDayForm() {
           onHandicapAllowance={setHandicapAllowance}
           onHandicapAllowances={setHandicapAllowances}
           onPaymentRequired={setPaymentRequired}
+          onShowPlayingHandicaps={setShowPlayingHandicaps}
           showAllowance={false}
           onEntryFee={(value) => {
             setEntryFeeTouched(true);

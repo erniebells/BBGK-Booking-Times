@@ -27,6 +27,7 @@ export function EditPlayingDayForm({
   handicapAllowance,
   handicapAllowances,
   paymentRequired,
+  showPlayingHandicaps,
   entryFee,
 }: {
   dayId: string;
@@ -39,6 +40,7 @@ export function EditPlayingDayForm({
   handicapAllowance: number;
   handicapAllowances: number[];
   paymentRequired: boolean;
+  showPlayingHandicaps: boolean;
   entryFee: number;
 }) {
   const [state, formAction, pending] = useActionState(
@@ -57,6 +59,8 @@ export function EditPlayingDayForm({
     useState(handicapAllowances);
   const [paymentRequiredValue, setPaymentRequiredValue] =
     useState(paymentRequired);
+  const [showPlayingHandicapsValue, setShowPlayingHandicapsValue] =
+    useState(showPlayingHandicaps);
   const [entryFeeValue, setEntryFeeValue] = useState(entryFee);
 
   const fieldErrors = state && !state.ok ? state.fieldErrors ?? {} : {};
@@ -83,6 +87,12 @@ export function EditPlayingDayForm({
     if (v.paymentRequired === "true" || v.paymentRequired === "false") {
       setPaymentRequiredValue(v.paymentRequired === "true");
     }
+    if (
+      v.showPlayingHandicaps === "true" ||
+      v.showPlayingHandicaps === "false"
+    ) {
+      setShowPlayingHandicapsValue(v.showPlayingHandicaps === "true");
+    }
     if (v.entryFee) setEntryFeeValue(Number(v.entryFee));
   }, [state]);
 
@@ -97,8 +107,9 @@ export function EditPlayingDayForm({
       <h1 className="font-display text-3xl text-emerald-950">Edit tee sheet</h1>
       <p className="text-sm text-emerald-950/70">
         Change the date, sheet name, sponsor, format of play, team players,
-        handicap allowance, SnapScan, entry fee, or notes. Slots and bookings
-        stay; moving the date keeps the same tee times on the new day.
+        handicap allowance, SnapScan, red/yellow playing handicaps, entry fee,
+        or notes. Slots and bookings stay; moving the date keeps the same tee
+        times on the new day.
       </p>
       <form action={formAction} className="card-stack" noValidate>
         <FormMessage result={state} />
@@ -155,6 +166,7 @@ export function EditPlayingDayForm({
           handicapAllowance={handicapAllowanceValue}
           handicapAllowances={handicapAllowancesValue}
           paymentRequired={paymentRequiredValue}
+          showPlayingHandicaps={showPlayingHandicapsValue}
           entryFee={entryFeeValue}
           sponsor={sponsorValue}
           fieldErrors={fieldErrors}
@@ -162,6 +174,7 @@ export function EditPlayingDayForm({
           onHandicapAllowance={setHandicapAllowanceValue}
           onHandicapAllowances={setHandicapAllowancesValue}
           onPaymentRequired={setPaymentRequiredValue}
+          onShowPlayingHandicaps={setShowPlayingHandicapsValue}
           onEntryFee={setEntryFeeValue}
           showAllowance={false}
         />

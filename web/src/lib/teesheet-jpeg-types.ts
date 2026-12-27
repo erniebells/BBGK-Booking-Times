@@ -26,6 +26,8 @@ export type TeeSheetJpegModel = {
   notes?: string | null;
   entryFee?: number;
   paymentRequired?: boolean;
+  /** When false, JPEG cells show HI only (no yellow/red playing handicaps). */
+  showPlayingHandicaps?: boolean;
   teamPlayers?: number;
   handicapLabel?: string | null;
   showTeeColumn: boolean;

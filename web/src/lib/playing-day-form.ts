@@ -22,6 +22,7 @@ export const CREATE_DAY_FORM_KEYS = [
   "handicapAllowance_3",
   "handicapAllowance_4",
   "paymentRequired",
+  "showPlayingHandicaps",
   "entryFee",
 ] as const;
 
@@ -39,6 +40,7 @@ export const EDIT_DAY_FORM_KEYS = [
   "handicapAllowance_3",
   "handicapAllowance_4",
   "paymentRequired",
+  "showPlayingHandicaps",
   "entryFee",
 ] as const;
 

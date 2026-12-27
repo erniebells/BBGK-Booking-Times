@@ -51,6 +51,7 @@ export function DaySettingsFields({
   handicapAllowance,
   handicapAllowances,
   paymentRequired,
+  showPlayingHandicaps,
   entryFee,
   sponsor,
   fieldErrors,
@@ -58,6 +59,7 @@ export function DaySettingsFields({
   onHandicapAllowance,
   onHandicapAllowances,
   onPaymentRequired,
+  onShowPlayingHandicaps,
   onEntryFee,
   showAllowance = true,
 }: {
@@ -65,6 +67,7 @@ export function DaySettingsFields({
   handicapAllowance: number;
   handicapAllowances: number[];
   paymentRequired: boolean;
+  showPlayingHandicaps: boolean;
   entryFee: number;
   sponsor: string;
   fieldErrors: Record<string, string>;
@@ -72,6 +75,7 @@ export function DaySettingsFields({
   onHandicapAllowance: (value: number) => void;
   onHandicapAllowances: (value: number[]) => void;
   onPaymentRequired: (value: boolean) => void;
+  onShowPlayingHandicaps: (value: boolean) => void;
   onEntryFee: (value: number) => void;
   showAllowance?: boolean;
 }) {
@@ -152,6 +156,20 @@ export function DaySettingsFields({
           <option value="false">No</option>
         </select>
         <FieldError message={fieldErrors.paymentRequired} />
+      </label>
+      <label>
+        Red/yellow playing handicaps
+        <select
+          name="showPlayingHandicaps"
+          value={showPlayingHandicaps ? "true" : "false"}
+          onChange={(e) => onShowPlayingHandicaps(e.target.value === "true")}
+          className={fieldClass(Boolean(fieldErrors.showPlayingHandicaps))}
+          aria-invalid={Boolean(fieldErrors.showPlayingHandicaps)}
+        >
+          <option value="true">On</option>
+          <option value="false">Off</option>
+        </select>
+        <FieldError message={fieldErrors.showPlayingHandicaps} />
       </label>
       {isSponsorDay(sponsor) ? (
         <>

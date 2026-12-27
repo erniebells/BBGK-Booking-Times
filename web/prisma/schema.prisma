@@ -123,6 +123,8 @@ model PlayingDay {
   handicapAllowance Decimal       @default(100)
   /// Per-player handicap allowances when playerCount=4
   handicapAllowances Decimal[]       @default([100, 100, 100, 100])
+  /// When false, hide yellow/red playing handicaps on this tee sheet.
+  showPlayingHandicaps Boolean         @default(true)
   /// Entry fee in whole rand for this tee sheet
   entryFee          Decimal            @default(160)
   createdAt       DateTime           @default(now())
