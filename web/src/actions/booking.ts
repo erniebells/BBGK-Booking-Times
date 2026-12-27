@@ -34,6 +34,7 @@ import {
   sheetShowsBookerPayment,
 } from "@/lib/booker-payment";
 import { decimalToNumber } from "@/lib/playing-day-settings";
+import { payableAmountCentsForBooking } from "@/lib/booking-payable-amount";
 
 async function tryTeeSheetJpegAttachment(
   dayId: string,
@@ -138,6 +139,7 @@ export async function bookPlayerCell(
 ): Promise<
   ActionResult & {
     reference?: string;
+    amountCents?: number | null;
     notifyOk?: boolean;
     notifyDetail?: string;
   }
@@ -223,10 +225,20 @@ export async function bookPlayerCell(
     });
     const paymentMsg = paymentLabel ? ` ${paymentLabel}.` : "";
 
+    let amountCents: number | null = null;
+    if (parsePayMethod(booking.payMethod) === "snapscan") {
+      try {
+        amountCents = await payableAmountCentsForBooking(booking.id);
+      } catch (e) {
+        console.error("[booking] SnapScan amount lookup failed (booking kept):", e);
+      }
+    }
+
     return {
       ok: true,
       message: `Place booked.${paymentMsg}${notifyMsg} Use “Finished — email / WhatsApp me this sheet” to resend, then Refresh sheet.`,
       reference: booking.reference,
+      amountCents,
       notifyOk: notify.ok,
       notifyDetail: notify.ok ? notify.detail : notify.error,
     };

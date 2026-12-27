@@ -36,9 +36,11 @@ import {
 } from "@/lib/playing-day-settings";
 import {
   SNAPSCAN_PAY_URL,
+  bookingPayableAmountCents,
+  playerPayableFeeRand,
   sheetFeeNote,
   sheetShowsBookerPayment,
-  singleFeeAmountCents,
+  snapscanAmountCents,
   snapscanPayUrl,
   teeSheetBookedPaymentLabel,
 } from "@/lib/booker-payment";
@@ -366,6 +368,8 @@ export function TeeSheetGrid({
                             }
                             paymentOn={paymentOn}
                             feeNote={feeNote}
+                            sponsor={sponsor}
+                            entryFee={entryFee}
                             bookedPartyNames={bookedPartyNames}
                             onBookFormPaused={setBookFormPaused}
                           />
@@ -754,6 +758,8 @@ function EmptyCellBook({
   teeLabel,
   paymentOn = false,
   feeNote = "",
+  sponsor = null,
+  entryFee = 0,
   bookedPartyNames = [],
   onBookFormPaused,
 }: {
@@ -766,6 +772,8 @@ function EmptyCellBook({
   teeLabel?: string;
   paymentOn?: boolean;
   feeNote?: string;
+  sponsor?: string | null;
+  entryFee?: number;
   bookedPartyNames?: string[];
   /** Pause live refresh while typing a name so the form is not remounted mid-entry. */
   onBookFormPaused?: (paused: boolean) => void;
@@ -783,6 +791,28 @@ function EmptyCellBook({
 
   const booked = Boolean(bookState && bookState.ok);
   const finished = Boolean(finishState && finishState.ok);
+  const previewSelfFeeRand = playerPayableFeeRand({ sponsor, entryFee });
+  const previewAmountCents = snapscanAmountCents({
+    payableAmountCents: bookingPayableAmountCents({
+      payCover,
+      selfFeeRand: previewSelfFeeRand,
+      partyFeeRands: Array.from(
+        { length: bookedPartyNames.length + 1 },
+        () => previewSelfFeeRand,
+      ),
+    }),
+    feeNote,
+  });
+  const previewSnapscanHref = snapscanPayUrl({
+    amountCents: previewAmountCents,
+  });
+  const confirmationAmountCents = snapscanAmountCents({
+    payableAmountCents:
+      bookState && bookState.ok && "amountCents" in bookState
+        ? bookState.amountCents
+        : previewAmountCents,
+    feeNote,
+  });
 
   useEffect(() => {
     if (bookState?.ok && bookState.message) {
@@ -900,12 +930,12 @@ function EmptyCellBook({
                 <p className="m-0 text-emerald-950/70">
                   Pay via SnapScan:{" "}
                   <a
-                    href={SNAPSCAN_PAY_URL}
+                    href={previewSnapscanHref || SNAPSCAN_PAY_URL}
                     target="_blank"
                     rel="noreferrer"
                     className="underline"
                   >
-                    {SNAPSCAN_PAY_URL}
+                    {previewSnapscanHref || SNAPSCAN_PAY_URL}
                   </a>
                 </p>
               ) : null}
@@ -938,7 +968,7 @@ function EmptyCellBook({
               <a
                 href={snapscanPayUrl({
                   reference: bookState.reference,
-                  amountCents: singleFeeAmountCents(feeNote),
+                  amountCents: confirmationAmountCents,
                 })}
                 target="_blank"
                 rel="noreferrer"
@@ -946,7 +976,7 @@ function EmptyCellBook({
               >
                 {snapscanPayUrl({
                   reference: bookState.reference,
-                  amountCents: singleFeeAmountCents(feeNote),
+                  amountCents: confirmationAmountCents,
                 })}
               </a>
             </p>

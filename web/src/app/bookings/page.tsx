@@ -9,9 +9,10 @@ import { getClubSettings } from "@/lib/club";
 import {
   bookerPaymentLabel,
   parsePayMethod,
-  singleFeeAmountCents,
+  snapscanAmountCents,
   snapscanPayUrl,
 } from "@/lib/booker-payment";
+import { payableAmountCentsForBooking } from "@/lib/booking-payable-amount";
 
 export default async function MyBookingsPage() {
   const session = await auth();
@@ -45,7 +46,19 @@ export default async function MyBookingsPage() {
         <p className="text-emerald-950/70">No active bookings.</p>
       ) : (
         <ul className="grid gap-3">
-          {bookings.map((b) => {
+          {await Promise.all(bookings.map(async (b) => {
+            const payableAmountCents =
+              !b.paidAt && parsePayMethod(b.payMethod) === "snapscan"
+                ? await payableAmountCentsForBooking(b.id)
+                : null;
+            const snapscanAmount = snapscanAmountCents({
+              payableAmountCents,
+              feeNote: b.payFeeNote,
+            });
+            const snapscanHref = snapscanPayUrl({
+              reference: b.reference,
+              amountCents: snapscanAmount,
+            });
             const slot = b.places[0]?.slot;
             const dateLabel = slot
               ? formatClubDate(slot.day.date, settings.timezone)
@@ -98,18 +111,12 @@ export default async function MyBookingsPage() {
                   <p className="mt-1 text-xs text-emerald-950/70">
                     Pay via SnapScan:{" "}
                     <a
-                      href={snapscanPayUrl({
-                        reference: b.reference,
-                        amountCents: singleFeeAmountCents(b.payFeeNote),
-                      })}
+                      href={snapscanHref}
                       target="_blank"
                       rel="noreferrer"
                       className="underline"
                     >
-                      {snapscanPayUrl({
-                        reference: b.reference,
-                        amountCents: singleFeeAmountCents(b.payFeeNote),
-                      })}
+                      {snapscanHref}
                     </a>
                   </p>
                 ) : null}
@@ -130,7 +137,7 @@ export default async function MyBookingsPage() {
                 </div>
               </li>
             );
-          })}
+          }))}
         </ul>
       )}
       <Link href="/days" className="btn tap-target w-full sm:w-auto">

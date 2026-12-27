@@ -1,4 +1,10 @@
-import { entryFeeDisplayLines } from "./playing-day-settings";
+import {
+  COMPETITION_FEE_RAND,
+  entryFeeDisplayLines,
+  isSponsorDay,
+  NORMAL_DAY_ENTRY_FEE_RAND,
+  prepaidFeeRand,
+} from "./playing-day-settings";
 
 export const PAY_COVER_SELF = "self";
 export const PAY_COVER_PARTY = "party";
@@ -70,11 +76,14 @@ export function teeSheetBookedPaymentLabel(params: {
 export const SNAPSCAN_PAY_URL = "https://pos.snapscan.io/qr/yt6F1eid";
 
 export function snapscanPayUrl(params: {
-  reference: string;
+  reference?: string;
   amountCents?: number | null;
 }): string {
   const url = new URL(SNAPSCAN_PAY_URL);
-  url.searchParams.set("id", params.reference.trim());
+  const reference = params.reference?.trim();
+  if (reference) {
+    url.searchParams.set("id", reference);
+  }
   if (params.amountCents != null && params.amountCents > 0) {
     url.searchParams.set("amount", String(Math.round(params.amountCents)));
   }
@@ -86,6 +95,83 @@ export function singleFeeAmountCents(feeNote: string | null | undefined): number
   const matches = [...(feeNote ?? "").matchAll(/R(\d+)/g)].map((m) => Number(m[1]));
   if (matches.length !== 1 || !Number.isFinite(matches[0])) return null;
   return matches[0]! * 100;
+}
+
+export type PlayerFeeFlags = {
+  greenFeesPrepaid?: boolean | null;
+  isJunior?: boolean | null;
+  isClubMember?: boolean | null;
+};
+
+/**
+ * Rand payable by one player.
+ * Sponsor days use the sheet entry fee, or the prepaid amount when that flag is set.
+ * Saturday competition fees stay unknown unless the player category is known.
+ * Returns 0 when the day has no fee, and null when the amount cannot be determined.
+ */
+export function playerPayableFeeRand(
+  params: {
+    sponsor?: string | null;
+    entryFee: number;
+  } & PlayerFeeFlags,
+): number | null {
+  const entryFee = Math.round(params.entryFee);
+  if (!Number.isFinite(entryFee) || entryFee <= 0) return 0;
+
+  if (isSponsorDay(params.sponsor)) {
+    return params.greenFeesPrepaid ? prepaidFeeRand(entryFee) : entryFee;
+  }
+
+  if (params.greenFeesPrepaid || params.isJunior) {
+    return COMPETITION_FEE_RAND;
+  }
+  if (params.isClubMember) {
+    return NORMAL_DAY_ENTRY_FEE_RAND;
+  }
+  return null;
+}
+
+/**
+ * SnapScan amount in cents for this booking.
+ * Self cover uses that player's fee; party cover sums every booked player.
+ * Returns null when any needed fee is unknown or the total is not positive.
+ */
+export function bookingPayableAmountCents(params: {
+  payCover?: string | null;
+  selfFeeRand?: number | null;
+  partyFeeRands?: Array<number | null | undefined>;
+}): number | null {
+  const cover = parsePayCover(params.payCover) ?? PAY_COVER_SELF;
+  if (cover === PAY_COVER_SELF) {
+    return positiveFeeCents(params.selfFeeRand);
+  }
+
+  const fees = params.partyFeeRands ?? [];
+  if (fees.length === 0) return null;
+  let totalRand = 0;
+  for (const fee of fees) {
+    if (fee == null || !Number.isFinite(fee) || fee < 0) return null;
+    totalRand += Math.round(fee);
+  }
+  return totalRand > 0 ? totalRand * 100 : null;
+}
+
+function positiveFeeCents(feeRand: number | null | undefined): number | null {
+  if (feeRand == null || !Number.isFinite(feeRand)) return null;
+  const rand = Math.round(feeRand);
+  return rand > 0 ? rand * 100 : null;
+}
+
+/** Prefer a computed payable amount; otherwise use a single-amount fee note. */
+export function snapscanAmountCents(params: {
+  payableAmountCents?: number | null;
+  feeNote?: string | null;
+}): number | null {
+  if (params.payableAmountCents != null && params.payableAmountCents > 0) {
+    return Math.round(params.payableAmountCents);
+  }
+  if (params.payableAmountCents === 0) return null;
+  return singleFeeAmountCents(params.feeNote);
 }
 
 export type SnapscanPaymentPayload = {
