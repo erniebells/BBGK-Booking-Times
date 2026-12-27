@@ -40,6 +40,7 @@ export default async function EditPlayingDayPage({
         allowances.length === 4 ? allowances : [100, 100, 100, 100]
       }
       paymentRequired={day.paymentRequired}
+      showPlayingHandicaps={day.showPlayingHandicaps}
       entryFee={Math.round(decimalToNumber(day.entryFee))}
     />
   );

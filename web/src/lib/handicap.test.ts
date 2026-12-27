@@ -66,6 +66,24 @@ describe("WHS playing handicaps", () => {
     expect(playingHandicap(12.6, club.menYellow, 100)).toBe(roundHandicap(ch));
   });
 
+  it("calculates yellow and red playing handicaps cleanly at 10%", () => {
+    const hi = 20.5;
+    const yellow = playingHandicap(hi, club.menYellow, 10);
+    const red = playingHandicap(hi, club.menRed, 10);
+    expect(yellow).toBe(roundHandicap(courseHandicap(hi, club.menYellow) * 0.1));
+    expect(red).toBe(roundHandicap(courseHandicap(hi, club.menRed) * 0.1));
+    expect(
+      computePlayingHandicaps({
+        handicapIndex: hi,
+        allowancePercent: 10,
+        ratings: club,
+        gender: "MALE",
+      }),
+    ).toEqual({ yellow, red });
+    expect(yellow).toBeGreaterThanOrEqual(0);
+    expect(red).toBeGreaterThanOrEqual(0);
+  });
+
   it("reverses a yellow playing handicap back to an index", () => {
     const hi = handicapIndexFromPlayingHandicap({
       playingHandicap: 20,

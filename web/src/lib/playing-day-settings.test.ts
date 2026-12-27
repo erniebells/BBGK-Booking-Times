@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   HANDICAP_ALLOWANCE_PERCENTS,
+  MAX_HANDICAP_ALLOWANCE_PERCENT,
+  MIN_HANDICAP_ALLOWANCE_PERCENT,
+  csvPlayingHandicapValue,
   defaultEntryFeeRand,
   entryFeeDisplayLines,
   prepaidFeeRand,
   parseEntryFeeRand,
   parseHandicapAllowance,
+  parseShowPlayingHandicapsFlag,
   parseTeamPlayerCount,
   saturdayCompetitionFeeLines,
   sheetNameIsCustom,
+  sheetShowsPlayingHandicaps,
 } from "./playing-day-settings";
 
 describe("playing day settings", () => {
@@ -23,6 +28,32 @@ describe("playing day settings", () => {
     expect(HANDICAP_ALLOWANCE_PERCENTS).toContain(85);
     expect(parseHandicapAllowance("85")).toBe(85);
     expect(parseHandicapAllowance("87")).toBeNull();
+  });
+
+  it("allows handicap allowance down to 10% and rejects values below that", () => {
+    expect(MIN_HANDICAP_ALLOWANCE_PERCENT).toBe(10);
+    expect(MAX_HANDICAP_ALLOWANCE_PERCENT).toBe(100);
+    expect(HANDICAP_ALLOWANCE_PERCENTS.at(-1)).toBe(10);
+    expect(parseHandicapAllowance("10")).toBe(10);
+    expect(parseHandicapAllowance("15")).toBe(15);
+    expect(parseHandicapAllowance("100")).toBe(100);
+    expect(parseHandicapAllowance("5")).toBeNull();
+    expect(parseHandicapAllowance("9")).toBeNull();
+    expect(parseHandicapAllowance("0")).toBeNull();
+    expect(parseHandicapAllowance("105")).toBeNull();
+  });
+
+  it("defaults red/yellow playing handicaps on and can turn them off", () => {
+    expect(sheetShowsPlayingHandicaps(undefined)).toBe(true);
+    expect(sheetShowsPlayingHandicaps(true)).toBe(true);
+    expect(sheetShowsPlayingHandicaps(false)).toBe(false);
+    expect(parseShowPlayingHandicapsFlag("true")).toBe(true);
+    expect(parseShowPlayingHandicapsFlag("false")).toBe(false);
+    expect(parseShowPlayingHandicapsFlag("maybe")).toBeNull();
+    expect(csvPlayingHandicapValue(true, 14)).toBe("14");
+    expect(csvPlayingHandicapValue(true, null)).toBe("");
+    expect(csvPlayingHandicapValue(false, 14)).toBe("");
+    expect(csvPlayingHandicapValue(false, 8)).toBe("");
   });
 
   it("accepts whole-rand entry fees and rejects decimals", () => {

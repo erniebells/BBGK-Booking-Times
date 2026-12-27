@@ -44,6 +44,7 @@ import {
   normalizeHandicapAllowances,
   parseEntryFeeRand,
   parseHandicapAllowance,
+  parseShowPlayingHandicapsFlag,
   parseSnapscanFlag,
   parseTeamPlayerCount,
 } from "@/lib/playing-day-settings";
@@ -121,6 +122,14 @@ function readDaySettings(formData: FormData, sponsor: string | null) {
   );
   if (snapscan == null) fieldErrors.paymentRequired = "Choose SnapScan Yes or No.";
 
+  const showPlayingHandicaps = parseShowPlayingHandicapsFlag(
+    formString(formData, "showPlayingHandicaps") || "true",
+  );
+  if (showPlayingHandicaps == null) {
+    fieldErrors.showPlayingHandicaps =
+      "Choose whether to show red/yellow playing handicaps.";
+  }
+
   const feeRaw = formString(formData, "entryFee");
   const entryFee = sponsor
     ? feeRaw.trim() === ""
@@ -137,6 +146,7 @@ function readDaySettings(formData: FormData, sponsor: string | null) {
     handicapAllowance: handicapAllowance ?? 100,
     handicapAllowances: allowances,
     paymentRequired: snapscan ?? true,
+    showPlayingHandicaps: showPlayingHandicaps ?? true,
     entryFee: entryFee ?? defaultEntryFeeRand(Boolean(sponsor)),
   };
 }
@@ -253,6 +263,7 @@ export async function updatePlayingDayDetails(
         handicapAllowance: settingsFields.handicapAllowance,
         handicapAllowances: settingsFields.handicapAllowances,
         paymentRequired: settingsFields.paymentRequired,
+        showPlayingHandicaps: settingsFields.showPlayingHandicaps,
         entryFee: settingsFields.entryFee,
       },
     });
@@ -290,6 +301,7 @@ export async function updatePlayingDayDetails(
       playerCount: settingsFields.playerCount,
       handicapAllowance: settingsFields.handicapAllowance,
       paymentRequired: settingsFields.paymentRequired,
+      showPlayingHandicaps: settingsFields.showPlayingHandicaps,
       entryFee: settingsFields.entryFee,
     },
   });
@@ -443,6 +455,7 @@ export async function createPlayingDay(
       handicapAllowance: settingsFields.handicapAllowance,
       handicapAllowances: settingsFields.handicapAllowances,
       paymentRequired: settingsFields.paymentRequired,
+      showPlayingHandicaps: settingsFields.showPlayingHandicaps,
       entryFee: settingsFields.entryFee,
       slots: { create: slotCreates },
     },

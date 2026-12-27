@@ -32,6 +32,7 @@ import { formatClubTime } from "@/lib/slots";
 import {
   entryFeeDisplayLines,
   sheetNameIsCustom,
+  sheetShowsPlayingHandicaps,
 } from "@/lib/playing-day-settings";
 import {
   bookerPaymentLabel,
@@ -119,6 +120,7 @@ export function TeeSheetGrid({
   viewOnlyReason,
   entryFee = 0,
   paymentRequired = false,
+  showPlayingHandicaps = true,
   teamPlayers = 4,
   handicapAllowance = 100,
   handicapAllowances = [100, 100, 100, 100],
@@ -129,6 +131,7 @@ export function TeeSheetGrid({
   dayTitle: string;
   entryFee?: number;
   paymentRequired?: boolean;
+  showPlayingHandicaps?: boolean;
   teamPlayers?: number;
   handicapAllowance?: number;
   handicapAllowances?: number[];
@@ -174,6 +177,7 @@ export function TeeSheetGrid({
   const duplicateNames = findDuplicatePlayerNameKeys(allPlaces);
   const namedSheet = sheetNameIsCustom(dayTitle, dateLabel);
   const paymentOn = sheetShowsBookerPayment(paymentRequired);
+  const playingHandicapsOn = sheetShowsPlayingHandicaps(showPlayingHandicaps);
   const feeNote = sheetFeeNote(sponsor, entryFee);
   const bookedPartyNames = currentUserId
     ? allPlaces
@@ -309,6 +313,7 @@ export function TeeSheetGrid({
                               place.playingHandicapYellow ?? null
                             }
                             playingHandicapRed={place.playingHandicapRed ?? null}
+                            showPlayingHandicaps={playingHandicapsOn}
                             isVisitor={Boolean(place.isVisitor)}
                             nonHandicapped={Boolean(place.nonHandicapped)}
                             canFlagVisitor={
@@ -440,6 +445,7 @@ function FilledCell({
   handicapIndex,
   playingHandicapYellow,
   playingHandicapRed,
+  showPlayingHandicaps = true,
   isVisitor,
   nonHandicapped,
   canFlagVisitor,
@@ -457,6 +463,7 @@ function FilledCell({
   handicapIndex: number | null;
   playingHandicapYellow: number | null;
   playingHandicapRed: number | null;
+  showPlayingHandicaps?: boolean;
   isVisitor: boolean;
   nonHandicapped: boolean;
   canFlagVisitor: boolean;
@@ -655,12 +662,16 @@ function FilledCell({
             HI {formatHandicapIndex(shown.handicapIndex)}
           </span>
         )}
-        <span className="teesheet-ph teesheet-ph-yellow">
-          Y {formatPhLabel(shown.playingHandicapYellow)}
-        </span>
-        <span className="teesheet-ph teesheet-ph-red">
-          R {formatPhLabel(shown.playingHandicapRed)}
-        </span>
+        {sheetShowsPlayingHandicaps(showPlayingHandicaps) ? (
+          <>
+            <span className="teesheet-ph teesheet-ph-yellow">
+              Y {formatPhLabel(shown.playingHandicapYellow)}
+            </span>
+            <span className="teesheet-ph teesheet-ph-red">
+              R {formatPhLabel(shown.playingHandicapRed)}
+            </span>
+          </>
+        ) : null}
       </span>
       {paymentLabel ? (
         <span className="block text-[10px] leading-tight text-emerald-950/70">

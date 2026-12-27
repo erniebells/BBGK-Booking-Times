@@ -15,9 +15,14 @@ export const SPONSOR_DAY_ENTRY_FEE_RAND =
 export const TEAM_PLAYER_COUNTS = [1, 2, 4] as const;
 export type TeamPlayerCount = (typeof TEAM_PLAYER_COUNTS)[number];
 
-/** Handicap allowance choices in 5% steps. */
+/** Lowest handicap allowance an admin may set on a tee sheet. */
+export const MIN_HANDICAP_ALLOWANCE_PERCENT = 10;
+/** Highest handicap allowance an admin may set on a tee sheet. */
+export const MAX_HANDICAP_ALLOWANCE_PERCENT = 100;
+
+/** Handicap allowance choices in 5% steps, from 100% down to 10%. */
 export const HANDICAP_ALLOWANCE_PERCENTS = [
-  100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50,
+  100, 95, 90, 85, 80, 75, 70, 65, 60, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10,
 ] as const;
 
 export function isTeamPlayerCount(value: number): value is TeamPlayerCount {
@@ -57,6 +62,30 @@ export function parseSnapscanFlag(raw: string): boolean | null {
   if (raw === "true" || raw === "yes" || raw === "1") return true;
   if (raw === "false" || raw === "no" || raw === "0") return false;
   return null;
+}
+
+/** Same Yes/No parsing as SnapScan; used for the red/yellow playing-handicap toggle. */
+export function parseShowPlayingHandicapsFlag(raw: string): boolean | null {
+  return parseSnapscanFlag(raw);
+}
+
+/**
+ * Existing sheets default to showing yellow/red playing handicaps.
+ * Missing values stay on so older rows keep today's display.
+ */
+export function sheetShowsPlayingHandicaps(
+  value: boolean | null | undefined,
+): boolean {
+  return value !== false;
+}
+
+/** CSV cell for a playing handicap; blank when the sheet hides Y/R values. */
+export function csvPlayingHandicapValue(
+  showPlayingHandicaps: boolean,
+  value: number | null | undefined,
+): string {
+  if (!sheetShowsPlayingHandicaps(showPlayingHandicaps)) return "";
+  return value == null ? "" : String(value);
 }
 
 export function normalizeHandicapAllowances(

@@ -110,4 +110,80 @@ describe("createPlayingDay date + error round-trip", () => {
     });
     expect(create).not.toHaveBeenCalled();
   });
+
+  it("accepts a 10% handicap allowance on create", async () => {
+    const { createPlayingDay } = await import("./admin");
+    await expect(
+      createPlayingDay(
+        null,
+        dayForm({
+          title: "Low allowance sheet",
+          date: "2026-12-23",
+          sheetFormat: "TEE_TIMES",
+          formatLabel: "Tee Times",
+          firstTeeTime: "07:00",
+          slotCount: "12",
+          playerCount: "4",
+          handicapAllowance: "10",
+          handicapAllowance_1: "10",
+          handicapAllowance_2: "15",
+          handicapAllowance_3: "85",
+          handicapAllowance_4: "100",
+        }),
+      ),
+    ).rejects.toThrow("REDIRECT:/admin/days/day-wed");
+    expect(create).toHaveBeenCalledTimes(1);
+    const arg = create.mock.calls[0]![0] as {
+      data: {
+        handicapAllowance: number;
+        handicapAllowances: number[];
+        showPlayingHandicaps: boolean;
+      };
+    };
+    expect(arg.data.handicapAllowance).toBe(10);
+    expect(arg.data.handicapAllowances).toEqual([10, 15, 85, 100]);
+    expect(arg.data.showPlayingHandicaps).toBe(true);
+  });
+
+  it("rejects a handicap allowance below 10%", async () => {
+    const { createPlayingDay } = await import("./admin");
+    const result = await createPlayingDay(
+      null,
+      dayForm({
+        title: "Too low",
+        date: "2026-12-23",
+        sheetFormat: "TEE_TIMES",
+        formatLabel: "Tee Times",
+        firstTeeTime: "07:00",
+        slotCount: "12",
+        handicapAllowance: "5",
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.fieldErrors?.handicapAllowance).toMatch(/5% steps/);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("stores the red/yellow playing handicap toggle as off", async () => {
+    const { createPlayingDay } = await import("./admin");
+    await expect(
+      createPlayingDay(
+        null,
+        dayForm({
+          title: "Hide playing handicaps",
+          date: "2026-12-23",
+          sheetFormat: "TEE_TIMES",
+          formatLabel: "Tee Times",
+          firstTeeTime: "07:00",
+          slotCount: "12",
+          showPlayingHandicaps: "false",
+        }),
+      ),
+    ).rejects.toThrow("REDIRECT:/admin/days/day-wed");
+    const arg = create.mock.calls[0]![0] as {
+      data: { showPlayingHandicaps: boolean };
+    };
+    expect(arg.data.showPlayingHandicaps).toBe(false);
+  });
 });

@@ -4,6 +4,7 @@ import {
   formatClubDateInput,
   formatClubTimeHhMm,
 } from "./slots";
+import { csvPlayingHandicapValue } from "./playing-day-settings";
 
 /** Escape a value for Google Sheets–friendly CSV. */
 export function csvEscape(value: string | number | null | undefined): string {
@@ -107,10 +108,14 @@ export async function buildPlayingDayCsv(dayId: string): Promise<{
         owner?.email ?? "",
         owner?.whatsapp || owner?.phone || "",
         place?.handicapIndex == null ? "" : String(place.handicapIndex),
-        place?.playingHandicapYellow == null
-          ? ""
-          : String(place.playingHandicapYellow),
-        place?.playingHandicapRed == null ? "" : String(place.playingHandicapRed),
+        csvPlayingHandicapValue(
+          day.showPlayingHandicaps,
+          place?.playingHandicapYellow,
+        ),
+        csvPlayingHandicapValue(
+          day.showPlayingHandicaps,
+          place?.playingHandicapRed,
+        ),
       ]);
     }
   }

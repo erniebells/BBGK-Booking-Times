@@ -14,6 +14,7 @@ import {
   decimalToNumber,
   formatEntryFeeRand,
   sheetNameIsCustom,
+  sheetShowsPlayingHandicaps,
 } from "./playing-day-settings";
 import {
   ensureDayHandicaps,
@@ -87,10 +88,11 @@ export async function buildTeeSheetJpegModel(
                 nonHandicappedFlags.get(normalizePlayerNameKey(name)) ?? false,
             });
             const visitor = await visitorStateForPlace(place);
+            const showPh = sheetShowsPlayingHandicaps(day.showPlayingHandicaps);
             handicaps[place.position - 1] = {
               handicapIndex: shown.handicapIndex,
-              yellow: shown.playingHandicapYellow,
-              red: shown.playingHandicapRed,
+              yellow: showPh ? shown.playingHandicapYellow : null,
+              red: showPh ? shown.playingHandicapRed : null,
               visitor:
                 visitor.isVisitor ||
                 (visitorFlags.get(normalizePlayerNameKey(name)) ?? true),
@@ -130,6 +132,7 @@ export async function buildTeeSheetJpegModel(
     notes: day.notes,
     entryFee: Math.round(decimalToNumber(day.entryFee)),
     paymentRequired: day.paymentRequired,
+    showPlayingHandicaps: sheetShowsPlayingHandicaps(day.showPlayingHandicaps),
     teamPlayers,
     handicapLabel,
     showTeeColumn,

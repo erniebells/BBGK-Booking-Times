@@ -163,6 +163,7 @@ export default async function DayDetailPage({
         notes={day.notes}
         entryFee={Math.round(decimalToNumber(day.entryFee))}
         paymentRequired={day.paymentRequired}
+        showPlayingHandicaps={day.showPlayingHandicaps}
         teamPlayers={day.playerCount}
         handicapAllowance={decimalToNumber(day.handicapAllowance)}
         handicapAllowances={(day.handicapAllowances ?? []).map((n) =>

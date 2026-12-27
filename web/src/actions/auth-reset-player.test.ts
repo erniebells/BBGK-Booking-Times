@@ -23,6 +23,9 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
     },
+    regularPlayer: {
+      findMany: vi.fn(async () => []),
+    },
   },
 }));
 

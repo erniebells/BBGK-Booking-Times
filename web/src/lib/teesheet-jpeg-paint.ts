@@ -1,5 +1,8 @@
 import type { TeeSheetJpegModel } from "./teesheet-jpeg-types";
-import { entryFeeDisplayLines } from "./playing-day-settings";
+import {
+  entryFeeDisplayLines,
+  sheetShowsPlayingHandicaps,
+} from "./playing-day-settings";
 
 /** Shared canvas size / layout for WhatsApp JPEG (client + server). */
 export const TEESHEET_JPEG_WIDTH = 1080;
@@ -514,22 +517,24 @@ export function paintTeeSheetJpeg(
           ctx.fillStyle = "#102418";
           const hiLabel = `${hcp.visitor ? "Vis " : ""}HI ${hi}`;
           ctx.fillText(hiLabel, px + 8, rowY + 38);
-          const yellow = hcp.yellow == null ? "—" : String(hcp.yellow);
-          const red = hcp.red == null ? "—" : String(hcp.red);
-          const yellowLabel = `Y ${yellow}`;
-          const redLabel = `R ${red}`;
-          let badgeX = px + 8 + ctx.measureText(hiLabel).width + 8;
-          const yellowW = Math.max(32, ctx.measureText(yellowLabel).width + 10);
-          ctx.fillStyle = "#f5d547";
-          ctx.fillRect(badgeX, rowY + 28, yellowW, 16);
-          ctx.fillStyle = "#3d3200";
-          ctx.fillText(yellowLabel, badgeX + 5, rowY + 38);
-          badgeX += yellowW + 4;
-          const redW = Math.max(32, ctx.measureText(redLabel).width + 10);
-          ctx.fillStyle = "#c62828";
-          ctx.fillRect(badgeX, rowY + 28, redW, 16);
-          ctx.fillStyle = "#ffffff";
-          ctx.fillText(redLabel, badgeX + 5, rowY + 38);
+          if (sheetShowsPlayingHandicaps(model.showPlayingHandicaps)) {
+            const yellow = hcp.yellow == null ? "—" : String(hcp.yellow);
+            const red = hcp.red == null ? "—" : String(hcp.red);
+            const yellowLabel = `Y ${yellow}`;
+            const redLabel = `R ${red}`;
+            let badgeX = px + 8 + ctx.measureText(hiLabel).width + 8;
+            const yellowW = Math.max(32, ctx.measureText(yellowLabel).width + 10);
+            ctx.fillStyle = "#f5d547";
+            ctx.fillRect(badgeX, rowY + 28, yellowW, 16);
+            ctx.fillStyle = "#3d3200";
+            ctx.fillText(yellowLabel, badgeX + 5, rowY + 38);
+            badgeX += yellowW + 4;
+            const redW = Math.max(32, ctx.measureText(redLabel).width + 10);
+            ctx.fillStyle = "#c62828";
+            ctx.fillRect(badgeX, rowY + 28, redW, 16);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillText(redLabel, badgeX + 5, rowY + 38);
+          }
         }
       } else {
         ctx.fillStyle = "#b5a96a";
