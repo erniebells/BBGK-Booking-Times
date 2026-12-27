@@ -107,4 +107,13 @@ describe("paintTeeSheetJpeg playing handicaps", () => {
     expect(texts).not.toContain("R 8");
     expect(texts.some((t) => t.includes("HI 12.6"))).toBe(true);
   });
+
+  it("does not paint booked-player payment details on the JPEG tee sheet", () => {
+    const texts: string[] = [];
+    paintTeeSheetJpeg(stubPaintContext(texts), jpegSheet);
+    expect(texts).toContain("Pat Placeholder");
+    expect(texts.some((t) => /Pay for myself|Pay at the club|Pay via SnapScan/.test(t))).toBe(
+      false,
+    );
+  });
 });

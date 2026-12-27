@@ -5,8 +5,10 @@ import {
   parsePayMethod,
   parseSnapscanWebhookPayload,
   sheetFeeNote,
+  sheetShowsBookedPaymentOnTeeSheet,
   sheetShowsBookerPayment,
   singleFeeAmountCents,
+  teeSheetBookedPaymentLabel,
   snapscanPayUrl,
   snapscanPaymentCompleted,
 } from "./booker-payment";
@@ -41,6 +43,26 @@ describe("booker payment choice", () => {
       }),
     ).toBe(
       "Pay for the people I booked · Pay via SnapScan · Entry fee: R180 · Prepaid: R70",
+    );
+  });
+
+  it("hides saved payment details on booked tee-sheet cells", () => {
+    expect(sheetShowsBookedPaymentOnTeeSheet()).toBe(false);
+    expect(
+      teeSheetBookedPaymentLabel({
+        payCover: "self",
+        payMethod: "club",
+        payFeeNote: "Entry fee: R200 · Prepaid: R90",
+      }),
+    ).toBeNull();
+    expect(
+      bookerPaymentLabel({
+        payCover: "self",
+        payMethod: "club",
+        payFeeNote: "Entry fee: R200 · Prepaid: R90",
+      }),
+    ).toBe(
+      "Pay for myself · Pay at the club · Entry fee: R200 · Prepaid: R90",
     );
   });
 

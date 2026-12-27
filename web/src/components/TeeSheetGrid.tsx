@@ -35,12 +35,12 @@ import {
   sheetShowsPlayingHandicaps,
 } from "@/lib/playing-day-settings";
 import {
-  bookerPaymentLabel,
   SNAPSCAN_PAY_URL,
   sheetFeeNote,
   sheetShowsBookerPayment,
   singleFeeAmountCents,
   snapscanPayUrl,
+  teeSheetBookedPaymentLabel,
 } from "@/lib/booker-payment";
 
 const NOTIFY_FLASH_KEY = "bbgk-last-sheet-notify";
@@ -327,7 +327,7 @@ export function TeeSheetGrid({
                               isAdmin ||
                               (!!currentUserId &&
                                 place.ownerId === currentUserId)
-                                ? bookerPaymentLabel({
+                                ? teeSheetBookedPaymentLabel({
                                     payCover: place.payCover,
                                     payMethod: place.payMethod,
                                     payFeeNote: place.payFeeNote,
