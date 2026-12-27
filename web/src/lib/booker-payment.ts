@@ -23,6 +23,14 @@ export function sheetShowsBookerPayment(paymentRequired: boolean): boolean {
   return paymentRequired;
 }
 
+/**
+ * Booked tee-sheet cells stay uncluttered after a person has booked.
+ * Payment choice is still captured on the booking form and kept in the database.
+ */
+export function sheetShowsBookedPaymentOnTeeSheet(): boolean {
+  return false;
+}
+
 export function sheetFeeNote(
   sponsor: string | null | undefined,
   entryFee: number,
@@ -46,6 +54,16 @@ export function bookerPaymentLabel(params: {
     method === PAY_METHOD_CLUB ? "Pay at the club" : "Pay via SnapScan";
   const fee = params.payFeeNote?.trim();
   return fee ? `${coverText} · ${methodText} · ${fee}` : `${coverText} · ${methodText}`;
+}
+
+/** Tee-sheet cell label: wrap the saved choice, hide it once the place is booked. */
+export function teeSheetBookedPaymentLabel(params: {
+  payCover?: string | null;
+  payMethod?: string | null;
+  payFeeNote?: string | null;
+}): string | null {
+  if (!sheetShowsBookedPaymentOnTeeSheet()) return null;
+  return bookerPaymentLabel(params);
 }
 
 /** Club SnapScan pay URL supplied for this booking flow. */
