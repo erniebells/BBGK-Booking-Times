@@ -83,6 +83,8 @@ type Place = {
   ownerId?: string;
   /** Server-computed: this viewer may correct the name in the block. */
   canRename?: boolean;
+  /** Server-computed: this viewer may clear this single place. */
+  canClear?: boolean;
   handicapIndex?: number | null;
   playingHandicapYellow?: number | null;
   playingHandicapRed?: number | null;
@@ -247,8 +249,9 @@ export function TeeSheetGrid({
         <p className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-950">
           You may book up to 8 players on this day. You can change or delete
           names you booked until 17:00 the day before this tee sheet. You can
-          also correct your own name in a block. You cannot change anyone
-          else&apos;s names or anything else on the sheet.
+          also correct your own name in a block, or remove only your own name
+          if somebody else booked you. You cannot change anyone else&apos;s
+          names or anything else on the sheet.
         </p>
       ) : null}
 
@@ -347,6 +350,13 @@ export function TeeSheetGrid({
                             canRename={
                               isAdmin ||
                               Boolean(place.canRename) ||
+                              (memberChangesOpen &&
+                                !!currentUserId &&
+                                place.ownerId === currentUserId)
+                            }
+                            canClear={
+                              isAdmin ||
+                              Boolean(place.canClear) ||
                               (memberChangesOpen &&
                                 !!currentUserId &&
                                 place.ownerId === currentUserId)
@@ -458,6 +468,7 @@ function FilledCell({
   paid = false,
   canManage,
   canRename,
+  canClear,
   nameChoices,
   doubleBooked,
   onBookFormPaused,
@@ -476,6 +487,7 @@ function FilledCell({
   paid?: boolean;
   canManage: boolean;
   canRename: boolean;
+  canClear: boolean;
   nameChoices: TeeSheetNameChoice[];
   doubleBooked?: boolean;
   onBookFormPaused?: (paused: boolean) => void;
@@ -687,7 +699,7 @@ function FilledCell({
           duplicate
         </span>
       ) : null}
-      {canManage || canRename ? (
+      {canManage || canRename || canClear ? (
         <span className="teesheet-cell-actions">
           {canRename ? (
             <button
@@ -703,7 +715,7 @@ function FilledCell({
               edit
             </button>
           ) : null}
-          {canManage ? <ClearButton placeId={placeId} /> : null}
+          {canClear ? <ClearButton placeId={placeId} /> : null}
           {canManage ? (
             <button
               type="button"

@@ -21,6 +21,7 @@ import {
 import { namesForSlot, OPEN_SEAT } from "./sheet-summary";
 import { snapshotHandicapsForPlace } from "./handicap-place";
 import { memberMayRenamePlace } from "./place-rename";
+import { memberMayClearOwnPlace } from "./place-clear";
 
 export class BookingError extends Error {
   constructor(message: string) {
@@ -488,7 +489,8 @@ export async function cancelBooking(params: {
 
 /**
  * Clear a single occupied player cell.
- * Admin: any cell. Member: only places on bookings they own.
+ * Admin: any cell. Member: places on bookings they own, or only their own
+ * name when somebody else booked it. Never clears anyone else's place.
  */
 export async function clearBookingPlace(params: {
   placeId: string;
@@ -510,7 +512,7 @@ export async function clearBookingPlace(params: {
               dayId: true,
               startsAt: true,
               teeNumber: true,
-              day: { select: { date: true } },
+              day: { select: { date: true, status: true } },
             },
           },
         },
@@ -519,21 +521,47 @@ export async function clearBookingPlace(params: {
       if (place.booking.cancelledAt) {
         throw new BookingError("Booking already cancelled.");
       }
+      const memberChangesOpen = memberMayChangeUntilCutoff(
+        place.slot.day.date,
+        now,
+        settings.timezone || CLUB_TZ,
+      );
       if (!asAdmin && place.booking.ownerId !== params.actorId) {
-        throw new BookingError(
-          "You can only change or delete names on bookings you made.",
-        );
+        // Wrap the existing owner-only rule: a signed-in member may still
+        // remove only their own booked name from somebody else's booking.
+        if (!memberChangesOpen) {
+          throw new BookingError(MEMBER_CHANGE_CUTOFF_MESSAGE);
+        }
+        const actor = await tx.user.findUnique({
+          where: { id: params.actorId },
+          select: { id: true, name: true, bookingName: true },
+        });
+        const members = await tx.user.findMany({
+          where: { role: { not: Role.ADMIN }, status: AccountStatus.ACTIVE },
+          select: { id: true, name: true, bookingName: true },
+        });
+        const mayClearOwn =
+          !!actor &&
+          memberMayClearOwnPlace({
+            memberChangesOpen,
+            dayStatus: place.slot.day.status,
+            actor,
+            placePlayerName: place.playerName,
+            placePlayerUserId: place.playerUserId,
+            members,
+          });
+        if (!mayClearOwn) {
+          throw new BookingError(
+            place.slot.day.status !== PlayingDayStatus.PUBLISHED
+              ? "This playing day is not open for booking."
+              : "You can only change or delete names on bookings you made, or remove your own name from the sheet.",
+          );
+        }
       }
       if (!asAdmin) {
         // Previous window: that slot's tee-off.
         // Members may now clear until 17:00 the day before the tee-sheet date.
-        if (
-          !memberMayChangeUntilCutoff(
-            place.slot.day.date,
-            now,
-            settings.timezone || CLUB_TZ,
-          )
-        ) {
+        if (!memberChangesOpen) {
           throw new BookingError(MEMBER_CHANGE_CUTOFF_MESSAGE);
         }
       }
