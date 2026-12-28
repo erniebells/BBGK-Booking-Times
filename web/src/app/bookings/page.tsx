@@ -39,7 +39,8 @@ export default async function MyBookingsPage() {
       <p className="text-sm text-emerald-950/70">
         You may book up to 8 players on a day. Open the sheet to change or
         delete names you booked until 17:00 the day before that tee sheet.
-        You can also correct your own name in a block. After that, contact
+        You can also correct your own name in a block, or remove only your
+        own name if somebody else booked you. After that, contact
         the club office / admin.
       </p>
       {bookings.length === 0 ? (

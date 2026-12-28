@@ -320,7 +320,7 @@ export async function cancelMyBooking(
   }
 }
 
-/** Clear a player cell — admin any, member only own bookings. */
+/** Clear a player cell — admin any, member own bookings or only their own name. */
 export async function clearPlayerCell(placeId: string): Promise<ActionResult> {
   const session = await auth();
   if (!session?.user) return { ok: false, error: "Sign in required." };

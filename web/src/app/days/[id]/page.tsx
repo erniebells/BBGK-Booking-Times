@@ -5,6 +5,7 @@ import { safeAuth } from "@/lib/safe-auth";
 import { prisma } from "@/lib/prisma";
 import { canBook, memberMayChangeUntilCutoff } from "@/lib/booking";
 import { memberMayRenamePlace } from "@/lib/place-rename";
+import { memberMayClearPlace } from "@/lib/place-clear";
 import { formatClubDate } from "@/lib/slots";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import {
@@ -127,6 +128,18 @@ export default async function DayDetailPage({
               memberMayRenamePlace({
                 asAdmin: isAdmin,
                 memberChangesOpen,
+                actor,
+                ownerId: p.booking.ownerId,
+                placePlayerName: p.playerName,
+                placePlayerUserId: p.playerUserId,
+                members,
+              }),
+            canClear:
+              !!actor &&
+              memberMayClearPlace({
+                asAdmin: isAdmin,
+                memberChangesOpen,
+                dayStatus: day.status,
                 actor,
                 ownerId: p.booking.ownerId,
                 placePlayerName: p.playerName,

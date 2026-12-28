@@ -169,6 +169,7 @@ export default async function AdminDayPage({
                     payFeeNote: p.booking.payFeeNote,
                     paidAt: p.booking.paidAt,
                     canRename: true,
+                    canClear: true,
                     ...sheetHandicapFields(p),
                     isVisitor:
                       visitor.isVisitor ||
