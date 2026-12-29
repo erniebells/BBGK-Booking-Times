@@ -42,6 +42,9 @@ export default async function AdminHomePage() {
         <Link href="/admin/handicaps" className="btn btn-secondary">
           Handicaps
         </Link>
+        <Link href="/admin/fees" className="btn btn-secondary">
+          Entry fee for the day
+        </Link>
       </nav>
 
       <section className="card-stack">

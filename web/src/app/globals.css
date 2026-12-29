@@ -138,6 +138,19 @@ textarea.field-invalid {
   width: 100%;
 }
 
+.fee-table th,
+.fee-table td {
+  border-bottom: 1px solid rgb(16 36 24 / 0.1);
+  padding: 0.4rem 0.5rem;
+  white-space: nowrap;
+}
+
+.fee-table input,
+.fee-table select {
+  min-height: 36px;
+  padding: 0.3rem 0.45rem;
+}
+
 .admin-uncertain-hi-row {
   display: grid;
   gap: 0.75rem;

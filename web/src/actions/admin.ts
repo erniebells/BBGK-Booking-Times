@@ -539,6 +539,11 @@ export async function deletePlayingDay(dayId: string): Promise<ActionResult> {
       : [];
   const playerNames = placesBefore.map((p) => p.playerName);
 
+  const { preserveCompetitionHistoryForPlayingDay } = await import(
+    "@/lib/entry-fee-day"
+  );
+  await preserveCompetitionHistoryForPlayingDay(dayId);
+
   await prisma.$transaction(async (tx) => {
     if (slotIds.length > 0) {
       const bookingIds = [...new Set(placesBefore.map((p) => p.bookingId))];
