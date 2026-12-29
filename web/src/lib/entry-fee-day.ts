@@ -17,7 +17,8 @@ import {
   computePlayerFeeRand,
   DEFAULT_FEE_CATEGORIES,
   isNormalSaturdayDay,
-  meatDeductionRand,
+  defaultSaturdayCategory,
+  meatBookkeepingRand,
   rankIndividuals,
   rankPairs,
   scoreCheckLabel,
@@ -112,11 +113,12 @@ async function inferCategoryAndPrepaid(place: {
       })
     : null;
 
-  let categoryCode = "VISITOR_SAGU";
-  if (user?.isJunior) categoryCode = "STUDENT";
-  else if (user?.role === "MEMBER") categoryCode = "LID";
-  else if (place.visitorFromOtherClub) categoryCode = "AFFILIATED";
-  else if (!match.isVisitor) categoryCode = "LID";
+  const categoryCode = defaultSaturdayCategory({
+    isJunior: user?.isJunior,
+    isMember: user?.role === "MEMBER",
+    visitorFromOtherClub: place.visitorFromOtherClub,
+    matchedClubPlayer: !match.isVisitor,
+  });
 
   return {
     categoryCode,
@@ -429,7 +431,7 @@ export type DayFeeView = {
     score: number | null;
   }>;
   unpaid: Array<{ playerName: string; outstandingRand: number }>;
-  meatDeductionRand: number;
+    meatBookkeepingRand: number;
   payingCompetitionPlayers: number;
 };
 
@@ -494,7 +496,7 @@ export async function buildDayFeeView(competitionDayId: string): Promise<DayFeeV
       !entry.archived,
   ).length;
   const split = competitionSplit(competitionPlayers, catalog);
-  const meat = meatDeductionRand({
+  const meat = meatBookkeepingRand({
     meatDayEnabled: day.meatDayEnabled,
     payingCompetitionPlayers,
     meatContributionRand: day.meatContributionRand,
@@ -529,7 +531,6 @@ export async function buildDayFeeView(competitionDayId: string): Promise<DayFeeV
     eftReceivedRand: received.EFT,
     payoutsRand,
     refundsRand,
-    meatDeductionRand: meat,
     countedCashRand: counted,
   });
 
@@ -565,7 +566,7 @@ export async function buildDayFeeView(competitionDayId: string): Promise<DayFeeV
         playerName: entry.playerName,
         outstandingRand: entry.outstandingRand,
       })),
-    meatDeductionRand: meat,
+    meatBookkeepingRand: meat,
     payingCompetitionPlayers,
   };
 }
@@ -651,10 +652,10 @@ export async function monthlySummary(year: number, month: number) {
         .filter((p) => p.kind !== "PRIZE" && p.kind !== "SPOG2" && p.kind !== "MEAT_PRIZE")
         .reduce((sum, p) => sum + p.amountRand, 0),
       cashRand: view.cashUp.expectedCashRand,
-      meatRand: view.day.meatDayEnabled
-        ? view.meatDeductionRand
-        : view.split.meatPrizePoolRand,
-      cardRand: view.cashUp.cardReceivedRand + view.cashUp.snapscanReceivedRand,
+      meatPrizeRand: view.split.meatPrizePoolRand,
+      meatBookkeepingRand: view.meatBookkeepingRand,
+      cardRand: view.cashUp.cardReceivedRand,
+      snapscanRand: view.cashUp.snapscanReceivedRand,
       rounds: view.entries.filter((entry) => !entry.archived).length,
       lockStatus: day.lockStatus,
     });
@@ -665,8 +666,10 @@ export async function monthlySummary(year: number, month: number) {
       prizesRand: acc.prizesRand + row.prizesRand,
       expensesRand: acc.expensesRand + row.expensesRand,
       cashRand: acc.cashRand + row.cashRand,
-      meatRand: acc.meatRand + row.meatRand,
+      meatPrizeRand: acc.meatPrizeRand + row.meatPrizeRand,
+      meatBookkeepingRand: acc.meatBookkeepingRand + row.meatBookkeepingRand,
       cardRand: acc.cardRand + row.cardRand,
+      snapscanRand: acc.snapscanRand + row.snapscanRand,
       rounds: acc.rounds + row.rounds,
     }),
     {
@@ -674,8 +677,10 @@ export async function monthlySummary(year: number, month: number) {
       prizesRand: 0,
       expensesRand: 0,
       cashRand: 0,
-      meatRand: 0,
+      meatPrizeRand: 0,
+      meatBookkeepingRand: 0,
       cardRand: 0,
+      snapscanRand: 0,
       rounds: 0,
     },
   );

@@ -138,17 +138,100 @@ textarea.field-invalid {
   width: 100%;
 }
 
+main.app-main:has(.fee-laptop) {
+  max-width: min(96vw, 1480px);
+}
+
 .fee-table th,
 .fee-table td {
   border-bottom: 1px solid rgb(16 36 24 / 0.1);
-  padding: 0.4rem 0.5rem;
+  padding: 0.28rem 0.35rem;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .fee-table input,
-.fee-table select {
-  min-height: 36px;
-  padding: 0.3rem 0.45rem;
+.fee-table select,
+.fee-toolbar input,
+.fee-toolbar select {
+  min-height: 32px;
+  padding: 0.2rem 0.35rem;
+  font-size: 0.85rem;
+}
+
+.fee-row-form {
+  margin: 0;
+}
+
+.fee-sheet-wrap {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+
+.fee-sheet {
+  width: 100%;
+  font-size: 0.82rem;
+}
+
+.fee-sheet input[name="overrideFeeRand"],
+.fee-sheet input[name="handicap"],
+.fee-sheet input[name="netPoints"],
+.fee-sheet input[name="grossStrokes"],
+.fee-sheet input[name="pairScore"] {
+  width: 3.4rem;
+}
+
+.fee-sheet input[name="overrideReason"],
+.fee-sheet input[name="partnerName"] {
+  width: 6.5rem;
+}
+
+.fee-save {
+  min-height: 32px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.fee-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.8rem;
+  align-items: end;
+}
+
+.fee-toolbar h2,
+.fee-toolbar fieldset,
+.fee-toolbar .fee-pay-players {
+  flex: 1 0 100%;
+}
+
+.fee-toolbar label {
+  min-width: 8rem;
+}
+
+.fee-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.fee-pay-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.fee-cashup {
+  width: 100%;
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.fee-cashup th {
+  text-align: left;
+  font-weight: 600;
+  color: rgb(16 36 24 / 0.7);
 }
 
 .admin-uncertain-hi-row {

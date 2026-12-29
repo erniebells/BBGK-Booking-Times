@@ -272,7 +272,6 @@ export type CashUpInput = {
   eftReceivedRand: number;
   payoutsRand: number;
   refundsRand: number;
-  meatDeductionRand: number;
   countedCashRand: number;
 };
 
@@ -284,7 +283,8 @@ export type CashUpResult = CashUpInput & {
 };
 
 /**
- * Expected cash = cash received − cash payouts − cash refunds − meat deduction.
+ * Expected cash = cash received − cash payouts − cash refunds.
+ * Meat-day (vleisdag) is a bookkeeping figure only and does not change cash.
  * Unpaid fees stay outstanding and are not treated as cash.
  */
 export function computeCashUp(input: CashUpInput): CashUpResult {
@@ -294,10 +294,7 @@ export function computeCashUp(input: CashUpInput): CashUpResult {
     input.snapscanReceivedRand +
     input.eftReceivedRand;
   const expectedCashRand =
-    input.cashReceivedRand -
-    input.payoutsRand -
-    input.refundsRand -
-    input.meatDeductionRand;
+    input.cashReceivedRand - input.payoutsRand - input.refundsRand;
   return {
     ...input,
     receivedRand,
@@ -319,7 +316,8 @@ export function sheetStyleExpectedCashRand(params: {
   return params.feesRand - params.payoutsRand - params.cardRand;
 }
 
-export function meatDeductionRand(params: {
+/** Bookkeeping amount to record when the meat-day toggle is on. Does not affect cash. */
+export function meatBookkeepingRand(params: {
   meatDayEnabled: boolean;
   payingCompetitionPlayers: number;
   meatContributionRand: number;
@@ -329,6 +327,25 @@ export function meatDeductionRand(params: {
     Math.max(0, Math.floor(params.payingCompetitionPlayers)) *
     Math.max(0, Math.round(params.meatContributionRand))
   );
+}
+
+/** @deprecated Use meatBookkeepingRand. Kept so older imports still resolve. */
+export const meatDeductionRand = meatBookkeepingRand;
+
+/**
+ * Default Saturday fee category for a booked place.
+ * Unmatched visitors default to member's guest; admin can still change it.
+ */
+export function defaultSaturdayCategory(params: {
+  isJunior?: boolean | null;
+  isMember?: boolean | null;
+  visitorFromOtherClub?: boolean | null;
+  matchedClubPlayer?: boolean | null;
+}): string {
+  if (params.isJunior) return "STUDENT";
+  if (params.isMember || params.matchedClubPlayer) return "LID";
+  if (params.visitorFromOtherClub) return "AFFILIATED";
+  return "GUEST";
 }
 
 export function formatRand(amount: number): string {

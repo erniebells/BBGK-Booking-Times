@@ -41,7 +41,7 @@ export default async function AdminFeeReportsPage({
   }
 
   return (
-    <div className="card-stack">
+    <div className="card-stack fee-laptop">
       <Link href="/admin/fees" className="text-sm text-emerald-800 underline">
         Entry fee for the day
       </Link>
@@ -80,8 +80,10 @@ export default async function AdminFeeReportsPage({
               <th>Prizes</th>
               <th>Expenses</th>
               <th>Cash</th>
-              <th>Meat</th>
-              <th>Card</th>
+              <th>Vleispryse</th>
+              <th>Vleisdag (book)</th>
+              <th>FNB Kaart</th>
+              <th>SnapScan</th>
               <th>Rounds</th>
             </tr>
           </thead>
@@ -98,8 +100,10 @@ export default async function AdminFeeReportsPage({
                 <td>{formatRand(row.prizesRand)}</td>
                 <td>{formatRand(row.expensesRand)}</td>
                 <td>{formatRand(row.cashRand)}</td>
-                <td>{formatRand(row.meatRand)}</td>
+                <td>{formatRand(row.meatPrizeRand)}</td>
+                <td>{formatRand(row.meatBookkeepingRand)}</td>
                 <td>{formatRand(row.cardRand)}</td>
+                <td>{formatRand(row.snapscanRand)}</td>
                 <td>{row.rounds}</td>
               </tr>
             ))}
@@ -111,8 +115,10 @@ export default async function AdminFeeReportsPage({
                 <td>{formatRand(summary.totals.prizesRand)}</td>
                 <td>{formatRand(summary.totals.expensesRand)}</td>
                 <td>{formatRand(summary.totals.cashRand)}</td>
-                <td>{formatRand(summary.totals.meatRand)}</td>
+                <td>{formatRand(summary.totals.meatPrizeRand)}</td>
+                <td>{formatRand(summary.totals.meatBookkeepingRand)}</td>
                 <td>{formatRand(summary.totals.cardRand)}</td>
+                <td>{formatRand(summary.totals.snapscanRand)}</td>
                 <td>{summary.totals.rounds}</td>
               </tr>
             ) : null}

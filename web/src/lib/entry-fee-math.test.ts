@@ -4,7 +4,8 @@ import {
   competitionSplit,
   computeCashUp,
   computePlayerFeeRand,
-  meatDeductionRand,
+  defaultSaturdayCategory,
+  meatBookkeepingRand,
   prizeAwardsRand,
   prizeCount,
   rankIndividuals,
@@ -115,22 +116,58 @@ describe("Saturday prize split", () => {
   });
 });
 
-describe("meat-day deduction", () => {
-  it("deducts R80 per paying competition player only when the day toggle is on", () => {
+describe("meat-day bookkeeping", () => {
+  it("calculates R80 per paying competition player only when the day toggle is on", () => {
     expect(
-      meatDeductionRand({
+      meatBookkeepingRand({
         meatDayEnabled: true,
         payingCompetitionPlayers: 52,
         meatContributionRand: 80,
       }),
     ).toBe(4160);
     expect(
-      meatDeductionRand({
+      meatBookkeepingRand({
         meatDayEnabled: false,
         payingCompetitionPlayers: 52,
         meatContributionRand: 80,
       }),
     ).toBe(0);
+  });
+
+  it("does not change expected cash when the meat-day figure is on", () => {
+    const cashUp = computeCashUp({
+      feesChargedRand: 3420,
+      cashReceivedRand: 3420,
+      cardReceivedRand: 5430,
+      snapscanReceivedRand: 0,
+      eftReceivedRand: 0,
+      payoutsRand: 900,
+      refundsRand: 0,
+      countedCashRand: 2520,
+    });
+    expect(
+      meatBookkeepingRand({
+        meatDayEnabled: true,
+        payingCompetitionPlayers: 52,
+        meatContributionRand: 80,
+      }),
+    ).toBe(4160);
+    expect(cashUp.expectedCashRand).toBe(2520);
+  });
+});
+
+describe("default Saturday categories", () => {
+  it("defaults an unmatched visitor to member guest", () => {
+    expect(defaultSaturdayCategory({ isMember: false })).toBe("GUEST");
+    expect(
+      computePlayerFeeRand({
+        categoryCode: "GUEST",
+        greenFeeRand: 120,
+        inCompetition: true,
+        competitionFeeRand: 50,
+        prepaid: false,
+      }),
+    ).toBe(170);
   });
 });
 
@@ -187,7 +224,6 @@ describe("26 December cash-up arithmetic", () => {
       eftReceivedRand: 0,
       payoutsRand: payouts,
       refundsRand: 0,
-      meatDeductionRand: 0,
       countedCashRand: counted,
     });
     expect(cashReceived).toBe(3420);
@@ -205,7 +241,6 @@ describe("26 December cash-up arithmetic", () => {
       eftReceivedRand: 0,
       payoutsRand: 0,
       refundsRand: 0,
-      meatDeductionRand: 0,
       countedCashRand: 160,
     });
     expect(cashUp.outstandingRand).toBe(160);

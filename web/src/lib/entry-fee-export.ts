@@ -63,7 +63,10 @@ function dayFeeRows(view: NonNullable<Awaited<ReturnType<typeof buildDayFeeView>
   rows.push(["Outstanding", view.cashUp.outstandingRand]);
   rows.push(["Payouts", view.cashUp.payoutsRand]);
   rows.push(["Refunds", view.cashUp.refundsRand]);
-  rows.push(["Meat deduction", view.cashUp.meatDeductionRand]);
+  rows.push([
+    "Meat day to book (vleisdag, bookkeeping only)",
+    view.meatBookkeepingRand,
+  ]);
   rows.push(["Expected cash", view.cashUp.expectedCashRand]);
   rows.push(["Counted cash", view.cashUp.countedCashRand]);
   rows.push(["Difference", view.cashUp.differenceRand]);
@@ -120,7 +123,9 @@ export async function buildMonthlySummaryCsv(year: number, month: number) {
     "Uitgawes",
     "Kontant (kluis)",
     "Vleispryse",
+    "Vleisdag (book)",
     "FNB Kaart",
+    "SnapScan",
     "Rontes",
   ];
   const rows = summary.rows.map((row) => [
@@ -130,8 +135,10 @@ export async function buildMonthlySummaryCsv(year: number, month: number) {
     formatRand(row.prizesRand),
     formatRand(row.expensesRand),
     formatRand(row.cashRand),
-    formatRand(row.meatRand),
+    formatRand(row.meatPrizeRand),
+    formatRand(row.meatBookkeepingRand),
     formatRand(row.cardRand),
+    formatRand(row.snapscanRand),
     String(row.rounds),
   ]);
   rows.push([
@@ -141,8 +148,10 @@ export async function buildMonthlySummaryCsv(year: number, month: number) {
     formatRand(summary.totals.prizesRand),
     formatRand(summary.totals.expensesRand),
     formatRand(summary.totals.cashRand),
-    formatRand(summary.totals.meatRand),
+    formatRand(summary.totals.meatPrizeRand),
+    formatRand(summary.totals.meatBookkeepingRand),
     formatRand(summary.totals.cardRand),
+    formatRand(summary.totals.snapscanRand),
     String(summary.totals.rounds),
   ]);
   return {
@@ -164,7 +173,9 @@ export async function buildMonthlySummaryXlsx(year: number, month: number) {
       "Uitgawes",
       "Kontant (kluis)",
       "Vleispryse",
+      "Vleisdag (book)",
       "FNB Kaart",
+      "SnapScan",
       "Rontes",
     ],
     ...built.summary.rows.map((row) => [
@@ -174,8 +185,10 @@ export async function buildMonthlySummaryXlsx(year: number, month: number) {
       row.prizesRand,
       row.expensesRand,
       row.cashRand,
-      row.meatRand,
+      row.meatPrizeRand,
+      row.meatBookkeepingRand,
       row.cardRand,
+      row.snapscanRand,
       row.rounds,
     ]),
     [
@@ -185,8 +198,10 @@ export async function buildMonthlySummaryXlsx(year: number, month: number) {
       built.summary.totals.prizesRand,
       built.summary.totals.expensesRand,
       built.summary.totals.cashRand,
-      built.summary.totals.meatRand,
+      built.summary.totals.meatPrizeRand,
+      built.summary.totals.meatBookkeepingRand,
       built.summary.totals.cardRand,
+      built.summary.totals.snapscanRand,
       built.summary.totals.rounds,
     ],
   ];

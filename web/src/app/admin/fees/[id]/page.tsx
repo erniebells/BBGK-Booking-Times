@@ -49,7 +49,7 @@ export default async function AdminFeeDayPage({
   const cash = view.day.cashCount;
 
   return (
-    <div className="card-stack">
+    <div className="card-stack fee-laptop">
       <Link href="/admin/fees" className="text-sm text-emerald-800 underline">
         Entry fee for the day
       </Link>
@@ -79,36 +79,37 @@ export default async function AdminFeeDayPage({
         </div>
       </div>
 
-      <FeeActionForm action={saveDaySetupAction} className="card-stack rounded-lg border border-emerald-900/10 bg-white/80 p-3">
+      <FeeActionForm
+        action={saveDaySetupAction}
+        className="fee-toolbar rounded-lg border border-emerald-900/10 bg-white/80 p-3"
+      >
         <h2 className="font-display text-xl">Day setup</h2>
         <input type="hidden" name="competitionDayId" value={view.day.id} />
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label>
-            Competition fee (R)
-            <input
-              name="competitionFeeRand"
-              defaultValue={view.day.competitionFeeRand}
-              disabled={locked}
-            />
-          </label>
-          <label>
-            Meat contribution (R)
-            <input
-              name="meatContributionRand"
-              defaultValue={view.day.meatContributionRand}
-              disabled={locked}
-            />
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="meatDayEnabled"
-              defaultChecked={view.day.meatDayEnabled}
-              disabled={locked}
-            />
-            Meat day (vleisdag) deduction on
-          </label>
-        </div>
+        <label>
+          Competition fee (R)
+          <input
+            name="competitionFeeRand"
+            defaultValue={view.day.competitionFeeRand}
+            disabled={locked}
+          />
+        </label>
+        <label>
+          Meat fee per player (R)
+          <input
+            name="meatContributionRand"
+            defaultValue={view.day.meatContributionRand}
+            disabled={locked}
+          />
+        </label>
+        <label className="fee-check">
+          <input
+            type="checkbox"
+            name="meatDayEnabled"
+            defaultChecked={view.day.meatDayEnabled}
+            disabled={locked}
+          />
+          Meat day (vleisdag) bookkeeping on
+        </label>
         {!locked ? (
           <button className="btn" type="submit">
             Save day setup
@@ -116,175 +117,217 @@ export default async function AdminFeeDayPage({
         ) : null}
       </FeeActionForm>
 
-      <section className="overflow-x-auto">
+      <section>
         <h2 className="font-display text-xl">Player fees</h2>
         <p className="text-sm text-emerald-950/70">
-          Each row is linked to a booked place. Removing or moving a player
-          does not shift fees onto someone else. SnapScan webhook payments
-          prefill as paid.
+          One row per booked place. Tab across the row, then Enter or Save.
+          Unmatched visitors default to Gas van Lid.
         </p>
-        <div className="mt-3 grid gap-3">
-          {view.entries.map((entry) => (
-            <FeeActionForm
-              key={entry.id}
-              action={saveEntryAction}
-              className="grid gap-2 rounded-lg border border-emerald-900/10 bg-white/80 p-3 text-sm"
-            >
-              <input type="hidden" name="entryId" value={entry.id} />
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <strong>
-                  {entry.playerName}
-                  {entry.archived ? " · removed from sheet" : ""}
-                </strong>
-                <span>
-                  {entry.teeLabel}
-                  {entry.position ? ` · P${entry.position}` : ""} · Fee{" "}
-                  {formatRand(entry.feeRand)} · Paid {formatRand(entry.paidRand)}{" "}
-                  · Outstanding {formatRand(entry.outstandingRand)}
-                  {entry.methods ? ` · ${entry.methods}` : ""}
-                  {entry.bookingPaidSnapscan ? " · SnapScan confirmed" : ""}
-                </span>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-4">
-                <label>
-                  Category
-                  <select
-                    name="categoryCode"
-                    defaultValue={entry.categoryCode}
-                    disabled={locked}
-                  >
-                    {view.catalog.categories.map((category) => (
-                      <option key={category.code} value={category.code}>
-                        {category.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Status
-                  <select name="status" defaultValue={entry.status} disabled={locked}>
-                    <option value="PLAYING">Playing</option>
-                    <option value="SPONSORED">Sponsored / free</option>
-                    <option value="FREE">Free</option>
-                    <option value="NO_SHOW">No-show</option>
-                  </select>
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    name="inCompetition"
-                    defaultChecked={entry.inCompetition}
-                    disabled={locked}
-                  />
-                  Competition
-                </label>
-                <label>
-                  Partner
-                  <input
-                    name="partnerName"
-                    defaultValue={entry.partnerName ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  Override fee (R)
-                  <input
-                    name="overrideFeeRand"
-                    defaultValue={entry.overrideFeeRand ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  Override reason
-                  <input
-                    name="overrideReason"
-                    defaultValue={entry.overrideReason ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  H/cap
-                  <input
-                    name="handicap"
-                    defaultValue={entry.handicap ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  Net points
-                  <input
-                    name="netPoints"
-                    defaultValue={entry.netPoints ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  Gross
-                  <input
-                    name="grossStrokes"
-                    defaultValue={entry.grossStrokes ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <label>
-                  Pair score
-                  <input
-                    name="pairScore"
-                    defaultValue={entry.pairScore ?? ""}
-                    disabled={locked}
-                  />
-                </label>
-                <p>Score check: {entry.scoreCheck}</p>
-                {entry.prepaidApplied ? <p>Prepaid R110 off</p> : null}
-              </div>
-              {!locked ? (
-                <button className="btn btn-secondary" type="submit">
-                  Save player
-                </button>
-              ) : null}
-            </FeeActionForm>
-          ))}
+        {view.entries.map((entry) => (
+          <FeeActionForm
+            key={`form-${entry.id}`}
+            id={`entry-${entry.id}`}
+            action={saveEntryAction}
+            className="fee-row-form"
+          >
+            <input type="hidden" name="entryId" value={entry.id} />
+          </FeeActionForm>
+        ))}
+        <div className="fee-sheet-wrap">
+          <table className="fee-table fee-sheet">
+            <thead>
+              <tr>
+                <th>Tee</th>
+                <th>P</th>
+                <th>Player</th>
+                <th>Category</th>
+                <th>Comp</th>
+                <th>Status</th>
+                <th>Fee</th>
+                <th>Paid</th>
+                <th>Due</th>
+                <th>Method</th>
+                <th>Override</th>
+                <th>Reason</th>
+                <th>Partner</th>
+                <th>HC</th>
+                <th>Net</th>
+                <th>Gross</th>
+                <th>Pair</th>
+                <th>Check</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.entries.map((entry) => {
+                const formId = `entry-${entry.id}`;
+                return (
+                  <tr key={entry.id}>
+                    <td>{entry.teeLabel}</td>
+                    <td>{entry.position ?? ""}</td>
+                    <td>
+                      {entry.playerName}
+                      {entry.archived ? " · left sheet" : ""}
+                      {entry.prepaidApplied ? " · prepaid" : ""}
+                      {entry.bookingPaidSnapscan ? " · SnapScan" : ""}
+                    </td>
+                    <td>
+                      <select
+                        form={formId}
+                        name="categoryCode"
+                        defaultValue={entry.categoryCode}
+                        disabled={locked}
+                      >
+                        {view.catalog.categories.map((category) => (
+                          <option key={category.code} value={category.code}>
+                            {category.label}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        type="checkbox"
+                        name="inCompetition"
+                        defaultChecked={entry.inCompetition}
+                        disabled={locked}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        form={formId}
+                        name="status"
+                        defaultValue={entry.status}
+                        disabled={locked}
+                      >
+                        <option value="PLAYING">Playing</option>
+                        <option value="SPONSORED">Sponsored</option>
+                        <option value="FREE">Free</option>
+                        <option value="NO_SHOW">No-show</option>
+                      </select>
+                    </td>
+                    <td>{formatRand(entry.feeRand)}</td>
+                    <td>{formatRand(entry.paidRand)}</td>
+                    <td>{formatRand(entry.outstandingRand)}</td>
+                    <td>{entry.methods || "—"}</td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="overrideFeeRand"
+                        defaultValue={entry.overrideFeeRand ?? ""}
+                        disabled={locked}
+                        inputMode="numeric"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="overrideReason"
+                        defaultValue={entry.overrideReason ?? ""}
+                        disabled={locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="partnerName"
+                        defaultValue={entry.partnerName ?? ""}
+                        disabled={locked}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="handicap"
+                        defaultValue={entry.handicap ?? ""}
+                        disabled={locked}
+                        inputMode="numeric"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="netPoints"
+                        defaultValue={entry.netPoints ?? ""}
+                        disabled={locked}
+                        inputMode="numeric"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="grossStrokes"
+                        defaultValue={entry.grossStrokes ?? ""}
+                        disabled={locked}
+                        inputMode="numeric"
+                      />
+                    </td>
+                    <td>
+                      <input
+                        form={formId}
+                        name="pairScore"
+                        defaultValue={entry.pairScore ?? ""}
+                        disabled={locked}
+                        inputMode="numeric"
+                      />
+                    </td>
+                    <td>{entry.scoreCheck}</td>
+                    <td>
+                      {!locked ? (
+                        <button
+                          form={formId}
+                          className="btn btn-secondary fee-save"
+                          type="submit"
+                        >
+                          Save
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
       {!locked ? (
         <FeeActionForm
           action={recordPaymentAction}
-          className="card-stack rounded-lg border border-emerald-900/10 bg-white/80 p-3"
+          className="fee-toolbar rounded-lg border border-emerald-900/10 bg-white/80 p-3"
         >
           <h2 className="font-display text-xl">Record a payment</h2>
           <input type="hidden" name="competitionDayId" value={view.day.id} />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label>
-              Method
-              <select name="method" defaultValue="CASH">
-                <option value="CASH">Cash</option>
-                <option value="CARD">Card</option>
-                <option value="SNAPSCAN">SnapScan</option>
-                <option value="EFT">EFT</option>
-              </select>
-            </label>
-            <label>
-              Amount (R)
-              <input name="amountRand" />
-            </label>
-            <label>
-              Paid by
-              <input name="payerName" />
-            </label>
-          </div>
+          <label>
+            Method
+            <select name="method" defaultValue="CASH">
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+              <option value="SNAPSCAN">SnapScan</option>
+              <option value="EFT">EFT</option>
+            </select>
+          </label>
+          <label>
+            Amount (R)
+            <input name="amountRand" inputMode="numeric" />
+          </label>
+          <label>
+            Paid by
+            <input name="payerName" />
+          </label>
           <label>
             Note
             <input name="note" />
           </label>
-          <fieldset className="grid gap-1">
-            <legend className="text-sm font-semibold">Players covered</legend>
+          <fieldset className="fee-pay-players">
+            <legend>Players covered</legend>
             {view.entries
               .filter((entry) => entry.outstandingRand > 0)
               .map((entry) => (
-                <label key={entry.id} className="flex items-center gap-2">
+                <label key={entry.id} className="fee-check">
                   <input type="checkbox" name="entryId" value={entry.id} />
-                  {entry.playerName} · outstanding {formatRand(entry.outstandingRand)}
+                  {entry.playerName} · {formatRand(entry.outstandingRand)}
                 </label>
               ))}
           </fieldset>
@@ -294,23 +337,25 @@ export default async function AdminFeeDayPage({
         </FeeActionForm>
       ) : null}
 
-      <section className="card-stack">
-        <h2 className="font-display text-xl">Prizes and rankings</h2>
-        <p className="text-sm">
-          Competition players {view.split.competitionPlayers} · Prize pool{" "}
-          {formatRand(view.split.prizePoolRand)} · Meat prizes{" "}
-          {formatRand(view.split.meatPrizePoolRand)} · Spog 2{" "}
-          {formatRand(view.split.spog2Rand)} · Prizes {view.split.prizeCount}
-        </p>
-        {!locked ? (
-          <form action={applySuggestedPayoutsAction}>
-            <input type="hidden" name="competitionDayId" value={view.day.id} />
-            <button className="btn btn-secondary" type="submit">
-              Record prize, meat-prize and Spog 2 cash payouts
-            </button>
-          </form>
-        ) : null}
-        <div className="grid gap-4 md:grid-cols-2">
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <h2 className="font-display text-xl">Prizes and rankings</h2>
+          <p className="text-sm">
+            Competition players {view.split.competitionPlayers} · Prize pool{" "}
+            {formatRand(view.split.prizePoolRand)} · Meat prizes{" "}
+            {formatRand(view.split.meatPrizePoolRand)} · Spog 2{" "}
+            {formatRand(view.split.spog2Rand)} · Prizes {view.split.prizeCount}
+          </p>
+          {!locked ? (
+            <form action={applySuggestedPayoutsAction} className="mt-2">
+              <input type="hidden" name="competitionDayId" value={view.day.id} />
+              <button className="btn btn-secondary" type="submit">
+                Record prize, meat-prize and Spog 2 cash payouts
+              </button>
+            </form>
+          ) : null}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <h3 className="font-semibold">Individual ranking</h3>
             <ol className="text-sm">
@@ -318,7 +363,7 @@ export default async function AdminFeeDayPage({
                 <li key={player.id}>
                   {index + 1}. {player.playerName}
                   {player.partnerName ? ` + ${player.partnerName}` : ""} ·{" "}
-                  {player.netPoints ?? "—"} pts · H/cap {player.handicap ?? "—"}
+                  {player.netPoints ?? "—"} · HC {player.handicap ?? "—"}
                   {player.prizeRand ? ` · ${formatRand(player.prizeRand)}` : ""}
                 </li>
               ))}
@@ -329,7 +374,7 @@ export default async function AdminFeeDayPage({
             <ol className="text-sm">
               {view.rankedPairs.map((pair, index) => (
                 <li key={pair.id}>
-                  {index + 1}. {pair.playerNames} · {pair.score ?? "—"} · H/cap{" "}
+                  {index + 1}. {pair.playerNames} · {pair.score ?? "—"} · HC{" "}
                   {pair.handicap ?? "—"}
                 </li>
               ))}
@@ -341,31 +386,29 @@ export default async function AdminFeeDayPage({
       {!locked ? (
         <FeeActionForm
           action={recordPayoutAction}
-          className="card-stack rounded-lg border border-emerald-900/10 bg-white/80 p-3"
+          className="fee-toolbar rounded-lg border border-emerald-900/10 bg-white/80 p-3"
         >
           <h2 className="font-display text-xl">Cash payout or refund</h2>
           <input type="hidden" name="competitionDayId" value={view.day.id} />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label>
-              Type
-              <select name="kind" defaultValue="OTHER">
-                <option value="PRIZE">Prize</option>
-                <option value="MEAT_PRIZE">Meat prize</option>
-                <option value="SPOG2">Spog 2</option>
-                <option value="PETROL">Petrol</option>
-                <option value="REFUND">Refund (cash expense)</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
-            <label>
-              Amount (R)
-              <input name="amountRand" />
-            </label>
-            <label>
-              Description
-              <input name="description" />
-            </label>
-          </div>
+          <label>
+            Type
+            <select name="kind" defaultValue="OTHER">
+              <option value="PRIZE">Prize</option>
+              <option value="MEAT_PRIZE">Meat prize</option>
+              <option value="SPOG2">Spog 2</option>
+              <option value="PETROL">Petrol</option>
+              <option value="REFUND">Refund (cash expense)</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </label>
+          <label>
+            Amount (R)
+            <input name="amountRand" inputMode="numeric" />
+          </label>
+          <label>
+            Description
+            <input name="description" />
+          </label>
           <button className="btn" type="submit">
             Record cash payout
           </button>
@@ -383,30 +426,55 @@ export default async function AdminFeeDayPage({
         </ul>
       </section>
 
-      <section className="card-stack rounded-lg border border-emerald-900/10 bg-white/80 p-3">
+      <section className="rounded-lg border border-emerald-900/10 bg-white/80 p-3">
         <h2 className="font-display text-xl">Cash-up</h2>
-        <dl className="grid gap-1 text-sm sm:grid-cols-2">
-          <div>Fees charged: {formatRand(view.cashUp.feesChargedRand)}</div>
-          <div>Received: {formatRand(view.cashUp.receivedRand)}</div>
-          <div>Outstanding: {formatRand(view.cashUp.outstandingRand)}</div>
-          <div>Cash received: {formatRand(view.cashUp.cashReceivedRand)}</div>
-          <div>Card: {formatRand(view.cashUp.cardReceivedRand)}</div>
-          <div>SnapScan: {formatRand(view.cashUp.snapscanReceivedRand)}</div>
-          <div>EFT: {formatRand(view.cashUp.eftReceivedRand)}</div>
-          <div>Payouts: {formatRand(view.cashUp.payoutsRand)}</div>
-          <div>Refunds: {formatRand(view.cashUp.refundsRand)}</div>
-          <div>
-            Meat deduction: {formatRand(view.cashUp.meatDeductionRand)}
-            {view.day.meatDayEnabled
-              ? ` (${view.payingCompetitionPlayers} × ${formatRand(view.day.meatContributionRand)})`
-              : " (off)"}
-          </div>
-          <div>Expected cash: {formatRand(view.cashUp.expectedCashRand)}</div>
-          <div>Counted cash: {formatRand(view.cashUp.countedCashRand)}</div>
-          <div>Difference: {formatRand(view.cashUp.differenceRand)}</div>
-        </dl>
+        <table className="fee-table fee-cashup">
+          <tbody>
+            <tr>
+              <th>Fees charged</th>
+              <td>{formatRand(view.cashUp.feesChargedRand)}</td>
+              <th>Received</th>
+              <td>{formatRand(view.cashUp.receivedRand)}</td>
+              <th>Outstanding</th>
+              <td>{formatRand(view.cashUp.outstandingRand)}</td>
+            </tr>
+            <tr>
+              <th>Cash received</th>
+              <td>{formatRand(view.cashUp.cashReceivedRand)}</td>
+              <th>FNB Kaart</th>
+              <td>{formatRand(view.cashUp.cardReceivedRand)}</td>
+              <th>SnapScan</th>
+              <td>{formatRand(view.cashUp.snapscanReceivedRand)}</td>
+            </tr>
+            <tr>
+              <th>EFT</th>
+              <td>{formatRand(view.cashUp.eftReceivedRand)}</td>
+              <th>Payouts</th>
+              <td>{formatRand(view.cashUp.payoutsRand)}</td>
+              <th>Refunds</th>
+              <td>{formatRand(view.cashUp.refundsRand)}</td>
+            </tr>
+            <tr>
+              <th>Expected cash</th>
+              <td>{formatRand(view.cashUp.expectedCashRand)}</td>
+              <th>Counted cash</th>
+              <td>{formatRand(view.cashUp.countedCashRand)}</td>
+              <th>Difference</th>
+              <td>{formatRand(view.cashUp.differenceRand)}</td>
+            </tr>
+            <tr>
+              <th>Meat day to book</th>
+              <td colSpan={5}>
+                {formatRand(view.meatBookkeepingRand)}
+                {view.day.meatDayEnabled
+                  ? ` · ${view.payingCompetitionPlayers} × ${formatRand(view.day.meatContributionRand)} · bookkeeping only, not taken from cash`
+                  : " · off"}
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-        <FeeActionForm action={saveCashCountAction} className="grid gap-2 sm:grid-cols-3">
+        <FeeActionForm action={saveCashCountAction} className="fee-toolbar mt-3">
           <input type="hidden" name="competitionDayId" value={view.day.id} />
           {(
             [
@@ -420,7 +488,12 @@ export default async function AdminFeeDayPage({
           ).map(([name, label, value]) => (
             <label key={name}>
               {label}
-              <input name={name} defaultValue={value} disabled={locked} />
+              <input
+                name={name}
+                defaultValue={value}
+                disabled={locked}
+                inputMode="numeric"
+              />
             </label>
           ))}
           {!locked ? (
@@ -431,14 +504,14 @@ export default async function AdminFeeDayPage({
         </FeeActionForm>
 
         {!locked ? (
-          <form action={closeCompetitionDayAction}>
+          <form action={closeCompetitionDayAction} className="mt-3">
             <input type="hidden" name="competitionDayId" value={view.day.id} />
             <button className="btn" type="submit">
               Close and lock day
             </button>
           </form>
         ) : (
-          <form action={reopenCompetitionDayAction}>
+          <form action={reopenCompetitionDayAction} className="mt-3">
             <input type="hidden" name="competitionDayId" value={view.day.id} />
             <button className="btn btn-secondary" type="submit">
               Reopen day
