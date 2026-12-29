@@ -77,6 +77,7 @@ model User {
   regularPlayers     RegularPlayer[]
   auditLogs          AuditLog[]          @relation("AuditActor")
   verificationTokens VerificationToken[]
+  closedCompetitionDays CompetitionDay[] @relation("CompetitionDayCloser")
 }
 
 model ClubSettings {
@@ -131,6 +132,7 @@ model PlayingDay {
   updatedAt       DateTime           @updatedAt
 
   slots TeeSlot[]
+  competitionDay CompetitionDay?
 }
 
 model TeeSlot {
@@ -188,6 +190,7 @@ model BookingPlace {
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   slot    TeeSlot @relation(fields: [slotId], references: [id], onDelete: Restrict)
   player  User?   @relation("PlacePlayer", fields: [playerUserId], references: [id], onDelete: SetNull)
+  competitionEntry CompetitionEntry?
 
   @@unique([slotId, position])
   @@index([bookingId])
@@ -245,4 +248,183 @@ model RateLimitBucket {
   id          String   @id
   count       Int      @default(0)
   windowStart DateTime @default(now())
+}
+
+/// Club-wide fee list and prize/meat defaults, seeded from Baanfooie.
+model FeeSettings {
+  id                     Int      @id @default(1)
+  competitionFeeRand     Int      @default(50)
+  prepaidDiscountRand    Int      @default(110)
+  meatContributionRand   Int      @default(80)
+  prizePerPlayerRand     Int      @default(22)
+  meatPrizePerPlayerRand Int      @default(18)
+  spog2PerPlayerRand     Int      @default(5)
+  maxPrizeCount          Int      @default(6)
+  prizePercent           Int      @default(20)
+  updatedAt              DateTime @updatedAt
+}
+
+model FeeCategory {
+  id                   String  @id @default(cuid())
+  code                 String  @unique
+  label                String
+  greenFeeRand         Int
+  sortOrder            Int
+  inSaturdayDropdown   Boolean @default(true)
+  active               Boolean @default(true)
+}
+
+enum CompetitionDayKind {
+  SATURDAY
+  SPONSORED
+  WEDNESDAY
+}
+
+enum CompetitionDayLock {
+  OPEN
+  CLOSED
+}
+
+/// One competition / cash-up day. playingDayId is optional so history survives tee-sheet deletion.
+model CompetitionDay {
+  id                    String              @id @default(cuid())
+  playingDayId          String?             @unique
+  kind                  CompetitionDayKind  @default(SATURDAY)
+  date                  DateTime
+  title                 String
+  competitionFeeRand    Int                 @default(50)
+  meatDayEnabled        Boolean             @default(false)
+  meatContributionRand  Int                 @default(80)
+  lockStatus            CompetitionDayLock  @default(OPEN)
+  closedAt              DateTime?
+  closedById            String?
+  snapshotJson          String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  playingDay PlayingDay?         @relation(fields: [playingDayId], references: [id], onDelete: SetNull)
+  closedBy   User?               @relation("CompetitionDayCloser", fields: [closedById], references: [id], onDelete: SetNull)
+  entries    CompetitionEntry[]
+  payments   CompetitionPayment[]
+  payouts    CompetitionPayout[]
+  cashCount  CompetitionCashCount?
+
+  @@index([date])
+  @@index([kind, date])
+}
+
+enum CompetitionEntryStatus {
+  PLAYING
+  SPONSORED
+  FREE
+  NO_SHOW
+}
+
+/// Fee, score, and payment state for one player, linked to a booking place when it still exists.
+model CompetitionEntry {
+  id                String                  @id @default(cuid())
+  competitionDayId  String
+  bookingPlaceId    String?                 @unique
+  playerName        String
+  playerUserId      String?
+  teeStartsAt       DateTime?
+  teeNumber         Int?
+  position          Int?
+  categoryCode      String                  @default("LID")
+  inCompetition     Boolean                 @default(true)
+  status            CompetitionEntryStatus  @default(PLAYING)
+  prepaidApplied    Boolean                 @default(false)
+  overrideFeeRand   Int?
+  overrideReason    String?
+  partnerName       String?
+  handicap          Int?
+  netPoints         Int?
+  grossStrokes      Int?
+  pairScore         Int?
+  archivedAt        DateTime?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  competitionDay CompetitionDay @relation(fields: [competitionDayId], references: [id], onDelete: Restrict)
+  bookingPlace   BookingPlace?  @relation(fields: [bookingPlaceId], references: [id], onDelete: SetNull)
+  allocations    CompetitionPaymentAllocation[]
+  payouts        CompetitionPayout[]
+
+  @@index([competitionDayId])
+  @@index([playerUserId])
+}
+
+enum CompetitionPayMethod {
+  CASH
+  CARD
+  SNAPSCAN
+  EFT
+}
+
+model CompetitionPayment {
+  id               String               @id @default(cuid())
+  competitionDayId String
+  method           CompetitionPayMethod
+  amountRand       Int
+  payerName        String?
+  note             String?
+  source           String               @default("MANUAL")
+  bookingId        String?
+  receivedAt       DateTime             @default(now())
+  createdAt        DateTime             @default(now())
+
+  competitionDay CompetitionDay                 @relation(fields: [competitionDayId], references: [id], onDelete: Restrict)
+  allocations    CompetitionPaymentAllocation[]
+
+  @@index([competitionDayId])
+  @@index([bookingId])
+}
+
+model CompetitionPaymentAllocation {
+  id         String @id @default(cuid())
+  paymentId  String
+  entryId    String
+  amountRand Int
+
+  payment CompetitionPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  entry   CompetitionEntry   @relation(fields: [entryId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([entryId])
+}
+
+enum CompetitionPayoutKind {
+  PRIZE
+  MEAT_PRIZE
+  SPOG2
+  PETROL
+  REFUND
+  OTHER
+}
+
+model CompetitionPayout {
+  id               String                @id @default(cuid())
+  competitionDayId String
+  kind             CompetitionPayoutKind
+  description      String
+  amountRand       Int
+  entryId          String?
+  createdAt        DateTime              @default(now())
+
+  competitionDay CompetitionDay    @relation(fields: [competitionDayId], references: [id], onDelete: Restrict)
+  entry          CompetitionEntry? @relation(fields: [entryId], references: [id], onDelete: SetNull)
+
+  @@index([competitionDayId])
+}
+
+model CompetitionCashCount {
+  competitionDayId String @id
+  r200             Int    @default(0)
+  r100             Int    @default(0)
+  r50              Int    @default(0)
+  r20              Int    @default(0)
+  r10              Int    @default(0)
+  coinsRand        Int    @default(0)
+
+  competitionDay CompetitionDay @relation(fields: [competitionDayId], references: [id], onDelete: Restrict)
 }

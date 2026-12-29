@@ -107,6 +107,9 @@ export default async function AdminDayPage({
             status={day.status}
             jpegModel={jpegModel}
           />
+          <Link href={`/admin/fees/${day.id}`} className="btn btn-secondary">
+            Entry fee for the day
+          </Link>
           {day.status === "DRAFT" && (
             <form action={publish} className="flex flex-col items-end gap-1">
               <button className="btn" type="submit">
