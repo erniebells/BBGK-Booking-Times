@@ -7,11 +7,20 @@ import {
   playerPayableFeeRand,
   type PlayerFeeFlags,
 } from "./booker-payment";
-import { decimalToNumber } from "./playing-day-settings";
+import { decimalToNumber, isSponsorDay } from "./playing-day-settings";
+import {
+  bookingCategoryFeeRand,
+  resolveBookingFeeCategory,
+} from "./booking-fee-category";
+import {
+  classifyBookedPlayer,
+  loadBookingFeeCatalog,
+} from "./booking-fee-resolve";
 
 type PlaceFeeSource = {
   playerName: string;
   playerUserId?: string | null;
+  feeCategoryCode?: string | null;
 };
 
 async function playerFeeFlagsForPlace(
@@ -42,6 +51,21 @@ async function feeRandForPlace(
   day: { sponsor: string | null; entryFee: unknown },
 ): Promise<number | null> {
   const flags = await playerFeeFlagsForPlace(place);
+  if (!isSponsorDay(day.sponsor)) {
+    const classified = await classifyBookedPlayer(place.playerName);
+    const categoryCode =
+      place.feeCategoryCode?.trim() ||
+      resolveBookingFeeCategory({
+        isClubMember: classified.isClubMember,
+        isJunior: classified.isJunior,
+      });
+    const catalog = await loadBookingFeeCatalog();
+    return bookingCategoryFeeRand({
+      categoryCode,
+      prepaid: classified.prepaid,
+      catalog,
+    });
+  }
   return playerPayableFeeRand({
     sponsor: day.sponsor,
     entryFee: Math.round(decimalToNumber(day.entryFee)),
@@ -96,7 +120,7 @@ export async function payableAmountCentsForBooking(
       },
       slot: { dayId: place.slot.dayId },
     },
-    select: { playerName: true, playerUserId: true },
+    select: { playerName: true, playerUserId: true, feeCategoryCode: true },
     orderBy: { createdAt: "asc" },
   });
   const partyFeeRands = await Promise.all(

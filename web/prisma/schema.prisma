@@ -185,6 +185,8 @@ model BookingPlace {
   playingHandicapRed     Int?
   /// Admin override: this booked non-member is a visitor from another club.
   visitorFromOtherClub   Boolean  @default(false)
+  /// Saturday fee category chosen or auto-assigned when the place was booked.
+  feeCategoryCode        String?
   createdAt              DateTime @default(now())
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)

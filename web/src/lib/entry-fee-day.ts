@@ -224,7 +224,7 @@ export async function syncCompetitionEntries(competitionDayId: string) {
           teeStartsAt: place.slot.startsAt,
           teeNumber: place.slot.teeNumber,
           position: place.position,
-          categoryCode: inferred.categoryCode,
+          categoryCode: place.feeCategoryCode?.trim() || inferred.categoryCode,
           prepaidApplied: inferred.prepaid,
           handicap: inferred.handicap,
           inCompetition: true,

@@ -19,6 +19,7 @@ import {
 } from "@/lib/handicap-place";
 import { normalizePlayerNameKey } from "@/lib/player-name";
 import { loadTeeSheetNameChoices } from "@/lib/player-directory";
+import { loadBookingFeeCatalog } from "@/lib/booking-fee-resolve";
 import { buildTeeSheetJpegModel } from "@/lib/teesheet-jpeg";
 import {
   auditMetadataMentionsDay,
@@ -77,6 +78,7 @@ export default async function AdminDayPage({
   const clubName = resolveClubDisplayName(settings.clubName);
   const jpegModel = await buildTeeSheetJpegModel(day.id);
   const nameChoices = await loadTeeSheetNameChoices();
+  const bookingFeeCatalog = await loadBookingFeeCatalog();
 
   // Light day audit: recent logs for this sheet (PlayingDay id or metadata.dayId).
   const recentLogs = await prisma.auditLog.findMany({
@@ -195,6 +197,7 @@ export default async function AdminDayPage({
         currentUserId={session.user.id}
         defaultPlayerName=""
         nameChoices={nameChoices}
+        bookingFeeCatalog={bookingFeeCatalog}
         viewOnlyReason={null}
       />
 
