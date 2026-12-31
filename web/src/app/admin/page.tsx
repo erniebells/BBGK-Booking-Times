@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatClubDate, formatClubDateTime } from "@/lib/slots";
+import { formatClubDateTime } from "@/lib/slots";
+import { formatClubDateWithHoliday } from "@/lib/club-date-label";
 import { AdminDayActions } from "@/components/AdminDayActions";
 import { autoClosePastPlayingDays } from "@/lib/playing-days";
 import {
@@ -62,7 +63,7 @@ export default async function AdminHomePage() {
                   href={`/admin/days/${d.id}`}
                   className="min-w-0 flex-1 hover:text-emerald-800"
                 >
-                  {formatClubDate(d.date)} · {d.title} ·{" "}
+                  {formatClubDateWithHoliday(d.date)} · {d.title} ·{" "}
                   {d.formatLabel ||
                     (d.format === "SHOTGUN" ? "Shotgun" : "Tee Times")}
                   {d.sponsor ? ` · ${d.sponsor}` : ""}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { formatClubDate } from "@/lib/slots";
+import { formatClubDateWithHoliday } from "@/lib/club-date-label";
 import { listNormalSaturdayDays } from "@/lib/entry-fee-day";
 import { openCompetitionDayAction } from "@/actions/entry-fee";
 
@@ -46,7 +46,7 @@ export default async function AdminFeesHomePage() {
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-900/10 bg-white/80 px-3 py-2 text-sm"
               >
                 <div className="min-w-0 flex-1">
-                  {formatClubDate(day.date)} · {day.title}
+                  {formatClubDateWithHoliday(day.date)} · {day.title}
                   <span className="ml-2 text-emerald-900/55">{day.status}</span>
                   {day.competitionDay ? (
                     <span className="ml-2 text-emerald-900/55">

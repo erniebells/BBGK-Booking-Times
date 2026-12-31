@@ -134,6 +134,7 @@ export function TeeSheetGrid({
   handicapAllowances = [100, 100, 100, 100],
   memberChangesOpen = true,
   bookingFeeCatalog = null,
+  sheetClosed = false,
 }: {
   dayId: string;
   /** Sheet name; shown as the larger heading when it differs from the date. */
@@ -165,6 +166,8 @@ export function TeeSheetGrid({
    */
   memberChangesOpen?: boolean;
   bookingFeeCatalog?: BookingFeeCatalog | null;
+  /** Closed or cancelled sheets show empty cells as Closed. */
+  sheetClosed?: boolean;
 }) {
   const [pauseRefresh, setPauseRefresh] = useState(false);
   const pauseCountRef = useRef(0);
@@ -194,6 +197,7 @@ export function TeeSheetGrid({
         .filter((place) => place.ownerId === currentUserId)
         .map((place) => place.playerName)
     : [];
+  const openPlaces = Math.max(0, capacity - playerCount);
   const allowanceText =
     teamPlayers === 4
       ? handicapAllowances.map((n) => `${n}%`).join(" / ")
@@ -238,7 +242,34 @@ export function TeeSheetGrid({
         <span>
           <strong>Players</strong>: {playerCount}/{capacity}
         </span>
+        <span>
+          <strong>{openPlaces}</strong> of {capacity} places open
+        </span>
       </div>
+      <ul className="teesheet-legend" aria-label="Tee sheet colours">
+        <li>
+          <span className="teesheet-swatch teesheet-swatch-open" aria-hidden="true" />
+          Open
+        </li>
+        <li>
+          <span className="teesheet-swatch teesheet-swatch-booked" aria-hidden="true" />
+          Booked
+        </li>
+        <li>
+          <span className="teesheet-swatch teesheet-swatch-yours" aria-hidden="true" />
+          Booked by you / your group
+        </li>
+        <li>
+          <span className="teesheet-swatch teesheet-swatch-closed" aria-hidden="true" />
+          Closed
+        </li>
+        {isAdmin ? (
+          <li>
+            <span className="teesheet-swatch teesheet-swatch-paid" aria-hidden="true" />
+            Paid
+          </li>
+        ) : null}
+      </ul>
 
       {viewOnlyReason && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-950">
@@ -282,6 +313,7 @@ export function TeeSheetGrid({
               <th>Player 2</th>
               <th>Player 3</th>
               <th>Player 4</th>
+              <th>Open</th>
             </tr>
           </thead>
           <tbody>
@@ -291,6 +323,7 @@ export function TeeSheetGrid({
                   ? new Date(slot.startsAt)
                   : slot.startsAt;
               const time = formatClubTime(startsAt);
+              const rowOpen = Math.max(0, slot.capacity - slot.places.length);
               return (
                 <tr key={slot.id}>
                   <td className="teesheet-time">{time}</td>
@@ -305,14 +338,27 @@ export function TeeSheetGrid({
                           normalizePlayerNameKey(place.playerName),
                         )
                       : false;
+                    const yours = Boolean(
+                      place && currentUserId && place.ownerId === currentUserId,
+                    );
+                    const closedEmpty = !place && sheetClosed;
+                    const stateClass = place
+                      ? yours
+                        ? " teesheet-cell-yours"
+                        : " teesheet-cell-booked"
+                      : closedEmpty
+                        ? " teesheet-cell-closed"
+                        : " teesheet-cell-open";
                     return (
                       <td
                         key={pos}
-                        className={`teesheet-cell${isDouble ? " teesheet-cell-double" : ""}${place?.paidAt ? " teesheet-cell-paid" : ""}`}
+                        className={`teesheet-cell${stateClass}${isDouble ? " teesheet-cell-double" : ""}${place?.paidAt ? " teesheet-cell-paid" : ""}`}
                       >
                         {place ? (
                           <FilledCell
                             name={place.playerName}
+                            stateLabel={yours ? "Your group" : "Booked"}
+                            paid={Boolean(place.paidAt)}
                             placeId={place.id}
                             handicapIndex={place.handicapIndex ?? null}
                             playingHandicapYellow={
@@ -328,7 +374,6 @@ export function TeeSheetGrid({
                             visitorFromOtherClub={Boolean(
                               place.visitorFromOtherClub,
                             )}
-                            paid={Boolean(place.paidAt)}
                             paymentLabel={
                               isAdmin ||
                               (!!currentUserId &&
@@ -366,7 +411,7 @@ export function TeeSheetGrid({
                             doubleBooked={isDouble}
                             onBookFormPaused={setBookFormPaused}
                           />
-                        ) : canBook ? (
+                        ) : canBook && !sheetClosed ? (
                           <EmptyCellBook
                             dayId={dayId}
                             slotId={slot.id}
@@ -387,11 +432,16 @@ export function TeeSheetGrid({
                             onBookFormPaused={setBookFormPaused}
                           />
                         ) : (
-                          <span className="teesheet-empty">—</span>
+                          <span className="teesheet-empty">
+                            {closedEmpty ? "Closed" : "—"}
+                          </span>
                         )}
                       </td>
                     );
                   })}
+                  <td className="teesheet-open-count">
+                    {rowOpen} open
+                  </td>
                 </tr>
               );
             })}
@@ -458,6 +508,7 @@ function SendSheetBar({ dayId }: { dayId: string }) {
 
 function FilledCell({
   name,
+  stateLabel,
   placeId,
   handicapIndex,
   playingHandicapYellow,
@@ -477,6 +528,7 @@ function FilledCell({
   onBookFormPaused,
 }: {
   name: string;
+  stateLabel: string;
   placeId: string;
   handicapIndex: number | null;
   playingHandicapYellow: number | null;
@@ -655,6 +707,8 @@ function FilledCell({
         {isVisitor ? (
           <span className="teesheet-visitor-badge">Visitor</span>
         ) : null}
+        <span className="teesheet-state-label">{stateLabel}</span>
+        {paid ? <span className="teesheet-paid-tick">✓ Paid</span> : null}
       </span>
       <span className="teesheet-hcp-row">
         {canManage ? (
@@ -899,8 +953,9 @@ function EmptyCellBook({
         type="button"
         className="teesheet-book"
         onClick={() => setOpen(true)}
+        aria-label="Book this open place"
       >
-        Book
+        Open
       </button>
     );
   }

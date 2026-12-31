@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { canBook, memberMayChangeUntilCutoff } from "@/lib/booking";
 import { memberMayRenamePlace } from "@/lib/place-rename";
 import { memberMayClearPlace } from "@/lib/place-clear";
-import { formatClubDate } from "@/lib/slots";
+import { formatClubDateWithHoliday } from "@/lib/club-date-label";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import {
   autoClosePlayingDayIfPast,
@@ -172,7 +172,8 @@ export default async function DayDetailPage({
         dayId={day.id}
         dayTitle={day.title}
         clubName={clubName}
-        dateLabel={formatClubDate(day.date)}
+        dateLabel={formatClubDateWithHoliday(day.date)}
+        sheetClosed={false}
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}
         notes={day.notes}
