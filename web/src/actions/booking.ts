@@ -198,6 +198,7 @@ export async function bookPlayerCell(
       position,
       playerName,
       actorId: session.user.id,
+      actorRole: session.user.role,
       asAdmin: session.user.role === "ADMIN",
       payCover: paymentOn ? payCover : null,
       payMethod: paymentOn ? payMethod : null,

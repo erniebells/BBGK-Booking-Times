@@ -9,6 +9,7 @@ import { getClubSettings } from "./club";
 import { writeAudit } from "./audit";
 import { PROVISIONAL_USER_ID } from "./auth-constants";
 import { notifyAdminBookingAlert } from "./notify";
+import { shouldSendClubAdminBookingWhatsApp } from "./club-admin-whatsapp";
 import { normalizePlayerNameKey } from "./player-name";
 import {
   CLUB_TZ,
@@ -124,6 +125,8 @@ export async function bookEmptyPlace(params: {
   playerName: string;
   actorId?: string;
   asAdmin?: boolean;
+  /** Session role of the person acting. Admin actions skip the club-admin WhatsApp. */
+  actorRole?: string | null;
   payCover?: string | null;
   payMethod?: string | null;
   payFeeNote?: string | null;
@@ -291,6 +294,8 @@ export async function bookEmptyPlace(params: {
           slotId: params.slotId,
           playerName: name,
           ownerId: params.ownerId,
+          actorRole: params.actorRole,
+          asAdmin: params.asAdmin,
         });
       } catch (e) {
         console.error(
@@ -312,7 +317,18 @@ async function fireAdminBookingWhatsApp(params: {
   slotId: string;
   playerName: string;
   ownerId: string;
+  actorRole?: string | null;
+  asAdmin?: boolean;
 }): Promise<void> {
+  const actorRole =
+    params.actorRole ??
+    (params.asAdmin ? "ADMIN" : null);
+  if (!shouldSendClubAdminBookingWhatsApp(actorRole)) {
+    console.info(
+      "[booking] admin WhatsApp skip — acting user is a club admin",
+    );
+    return;
+  }
   const settings = await getClubSettings();
   const slot = await prisma.teeSlot.findUnique({
     where: { id: params.slotId },
@@ -361,6 +377,7 @@ export async function createBooking(params: {
   slotId: string;
   playerNames: string[];
   actorId?: string;
+  actorRole?: string | null;
   bypassWindow?: boolean;
 }) {
   const names = params.playerNames.map((n) => n.trim()).filter(Boolean);
@@ -402,6 +419,7 @@ export async function createBooking(params: {
       position: free[i]!,
       playerName: names[i]!,
       actorId: params.actorId,
+      actorRole: params.actorRole ?? (params.bypassWindow ? "ADMIN" : null),
       asAdmin: params.bypassWindow,
     });
   }
