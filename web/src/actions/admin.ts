@@ -630,6 +630,7 @@ export async function adminAddPlayers(
       slotId,
       playerNames: names,
       actorId: session.user.id,
+      actorRole: session.user.role,
       bypassWindow: true,
     });
     revalidatePath("/admin", "layout");
