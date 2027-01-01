@@ -6,6 +6,7 @@ import { FormMessage } from "@/components/ActionForm";
 import { DaySettingsFields } from "@/components/DaySettingsFields";
 import { FormatOfPlayFields } from "@/components/FormatOfPlayFields";
 import { defaultEntryFeeRand } from "@/lib/playing-day-settings";
+import { HolidayDatePreview } from "@/components/HolidayDatePreview";
 import {
   SHOTGUN_WAVE_INTERVAL_MINUTES,
   addMinutesToHhMm,
@@ -152,6 +153,7 @@ export function NewPlayingDayForm() {
             aria-invalid={Boolean(fieldErrors.date)}
           />
           <FieldError message={fieldErrors.date} />
+          <HolidayDatePreview isoDate={date} />
         </label>
         <label>
           Sponsor of the day

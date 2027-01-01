@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { updatePlayingDayDetails } from "@/actions/admin";
 import { FormMessage } from "@/components/ActionForm";
 import { DaySettingsFields } from "@/components/DaySettingsFields";
+import { HolidayDatePreview } from "@/components/HolidayDatePreview";
 import { FormatOfPlayFields } from "@/components/FormatOfPlayFields";
 
 function fieldClass(invalid: boolean): string | undefined {
@@ -139,6 +140,7 @@ export function EditPlayingDayForm({
             aria-invalid={Boolean(fieldErrors.date)}
           />
           <FieldError message={fieldErrors.date} />
+          <HolidayDatePreview isoDate={dateValue} />
         </label>
         <label>
           Sponsor (shown under the date; leave blank to hide)

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatClubDate, formatClubDateTime } from "@/lib/slots";
+import { formatClubDateTime } from "@/lib/slots";
+import { formatClubDateWithHoliday } from "@/lib/club-date-label";
 import { setPlayingDayStatus } from "@/actions/admin";
 import { TeeSheetGrid } from "@/components/TeeSheetGrid";
 import { RegenerateSlotsForm } from "@/components/RegenerateSlotsForm";
@@ -138,7 +139,8 @@ export default async function AdminDayPage({
         dayId={day.id}
         dayTitle={day.title}
         clubName={clubName}
-        dateLabel={formatClubDate(day.date)}
+        dateLabel={formatClubDateWithHoliday(day.date)}
+        sheetClosed={day.status === "CLOSED" || day.status === "CANCELLED"}
         sponsor={day.sponsor}
         formatLabel={formatOfPlay}
         notes={day.notes}

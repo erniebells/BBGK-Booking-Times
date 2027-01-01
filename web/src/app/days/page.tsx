@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { canBookSession } from "@/lib/auth";
 import { safeAuth } from "@/lib/safe-auth";
 import { prisma } from "@/lib/prisma";
-import { formatClubDate } from "@/lib/slots";
+import { formatClubDateWithHoliday } from "@/lib/club-date-label";
 import { getClubSettings } from "@/lib/club";
 import {
   autoClosePastPlayingDays,
@@ -68,7 +68,7 @@ export default async function DaysPage() {
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-display text-xl text-emerald-950">
-                      {formatClubDate(day.date)}
+                      {formatClubDateWithHoliday(day.date)}
                     </span>
                     <span className="text-sm text-emerald-900/60">
                       Format of play:{" "}

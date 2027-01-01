@@ -709,14 +709,105 @@ main.app-main:has(.fee-laptop) {
   box-shadow: inset 0 0 0 2px #c62828;
 }
 
+.teesheet-cell-open {
+  background: #d9f2c7;
+}
+
+.teesheet-cell-booked {
+  background: #e4e4e4;
+}
+
+.teesheet-cell-yours {
+  background: #1f5c3a;
+  color: #f4fff7;
+}
+
+.teesheet-cell-yours .teesheet-player-name,
+.teesheet-cell-yours .teesheet-hi,
+.teesheet-cell-yours .teesheet-state-label {
+  color: #f4fff7;
+}
+
+.teesheet-cell-closed {
+  background: repeating-linear-gradient(
+    -45deg,
+    #ececec,
+    #ececec 6px,
+    #d8d8d8 6px,
+    #d8d8d8 12px
+  );
+  color: #555;
+}
+
 .teesheet-cell-paid {
-  background: #b7e4c7;
+  box-shadow: inset 0 0 0 2px #0b6b3a;
 }
 
 .teesheet-filled-paid {
-  background: #b7e4c7;
   border-radius: 0.35rem;
   padding: 0.15rem 0.25rem;
+}
+
+.teesheet-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.teesheet-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.teesheet-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.2rem;
+  border: 1px solid rgb(16 36 24 / 0.25);
+}
+
+.teesheet-swatch-open { background: #d9f2c7; }
+.teesheet-swatch-booked { background: #e4e4e4; }
+.teesheet-swatch-yours { background: #1f5c3a; }
+.teesheet-swatch-closed {
+  background: repeating-linear-gradient(
+    -45deg,
+    #ececec,
+    #ececec 3px,
+    #d8d8d8 3px,
+    #d8d8d8 6px
+  );
+}
+.teesheet-swatch-paid {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #0b6b3a;
+}
+
+.teesheet-state-label,
+.teesheet-paid-tick {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.teesheet-paid-tick {
+  color: #0b6b3a;
+}
+
+.teesheet-cell-yours .teesheet-paid-tick {
+  color: #d9f2c7;
+}
+
+.teesheet-open-count {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .teesheet-filled-double {
@@ -745,15 +836,15 @@ main.app-main:has(.fee-laptop) {
 .teesheet-book {
   width: 100%;
   min-height: 48px;
-  border: 1px dashed #b89f20;
-  background: #fffce8;
-  color: #5c4d00;
+  border: 1px dashed #3d7a45;
+  background: #d9f2c7;
+  color: #1b4332;
   font-weight: 600;
   cursor: pointer;
 }
 
 .teesheet-book:hover {
-  background: #fff3b0;
+  background: #c5e8ad;
 }
 
 .teesheet-book-form {
