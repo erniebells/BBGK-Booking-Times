@@ -35,6 +35,27 @@ vi.mock("./club", () => ({
 
 vi.mock("./handicap-place", () => ({
   snapshotHandicapsForPlace: vi.fn(),
+  matchPlayerHandicap: vi.fn(async () => ({
+    playerUserId: null,
+    handicapIndex: null,
+    gender: null,
+    isVisitor: true,
+    homeClub: null,
+    nonHandicapped: false,
+    canFlagVisitor: true,
+  })),
+}));
+
+vi.mock("./entry-fee-day", () => ({
+  ensureFeeCatalog: vi.fn(async () => ({
+    competitionFeeRand: 50,
+    prepaidDiscountRand: 110,
+    categories: [
+      { code: "LID", greenFeeRand: 110 },
+      { code: "GUEST", greenFeeRand: 120 },
+      { code: "STUDENT", greenFeeRand: 0 },
+    ],
+  })),
 }));
 
 vi.mock("./prisma", () => ({
