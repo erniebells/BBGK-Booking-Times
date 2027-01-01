@@ -30,10 +30,14 @@ import {
 } from "@/lib/player-name";
 import { formatClubTime } from "@/lib/slots";
 import {
-  entryFeeDisplayLines,
   sheetNameIsCustom,
   sheetShowsPlayingHandicaps,
 } from "@/lib/playing-day-settings";
+import {
+  guestBookingFeeOptions,
+  needsGuestFeeDropdown,
+  type BookingFeeCatalog,
+} from "@/lib/booking-fee-category";
 import {
   SNAPSCAN_PAY_URL,
   bookingPayableAmountCents,
@@ -129,6 +133,7 @@ export function TeeSheetGrid({
   handicapAllowance = 100,
   handicapAllowances = [100, 100, 100, 100],
   memberChangesOpen = true,
+  bookingFeeCatalog = null,
 }: {
   dayId: string;
   /** Sheet name; shown as the larger heading when it differs from the date. */
@@ -159,6 +164,7 @@ export function TeeSheetGrid({
    * (before 17:00 the day before this sheet's date). Admin ignores this.
    */
   memberChangesOpen?: boolean;
+  bookingFeeCatalog?: BookingFeeCatalog | null;
 }) {
   const [pauseRefresh, setPauseRefresh] = useState(false);
   const pauseCountRef = useRef(0);
@@ -222,11 +228,6 @@ export function TeeSheetGrid({
         {notesText ? (
           <p className="teesheet-day-detail">{notesText}</p>
         ) : null}
-        {entryFeeDisplayLines(sponsor, entryFee).map((line) => (
-          <p key={line} className="teesheet-day-detail">
-            {line}
-          </p>
-        ))}
         <p className="teesheet-day-detail">
           SnapScan: {paymentRequired ? "Yes" : "No"}
           {` · Handicap allowance: ${allowanceText}`}
@@ -381,6 +382,8 @@ export function TeeSheetGrid({
                             sponsor={sponsor}
                             entryFee={entryFee}
                             bookedPartyNames={bookedPartyNames}
+                            bookingFeeCatalog={bookingFeeCatalog}
+                            saturdayFees={!sponsor?.trim()}
                             onBookFormPaused={setBookFormPaused}
                           />
                         ) : (
@@ -773,6 +776,8 @@ function EmptyCellBook({
   sponsor = null,
   entryFee = 0,
   bookedPartyNames = [],
+  bookingFeeCatalog = null,
+  saturdayFees = false,
   onBookFormPaused,
 }: {
   dayId: string;
@@ -787,11 +792,20 @@ function EmptyCellBook({
   sponsor?: string | null;
   entryFee?: number;
   bookedPartyNames?: string[];
+  bookingFeeCatalog?: BookingFeeCatalog | null;
+  saturdayFees?: boolean;
   /** Pause live refresh while typing a name so the form is not remounted mid-entry. */
   onBookFormPaused?: (paused: boolean) => void;
 }) {
   const [payCover, setPayCover] = useState("self");
   const [payMethod, setPayMethod] = useState("club");
+  const [playerName, setPlayerName] = useState(defaultName);
+  const [isClubMember, setIsClubMember] = useState<boolean | null>(null);
+  const [memberFeeRand, setMemberFeeRand] = useState<number | null>(null);
+  const [feeCategory, setFeeCategory] = useState("GUEST");
+  const guestOptions = guestBookingFeeOptions(bookingFeeCatalog ?? undefined);
+  const selectedGuestFee =
+    guestOptions.find((option) => option.code === feeCategory)?.feeRand ?? 170;
   // Hooks must run unconditionally (no early returns above this block).
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -803,7 +817,11 @@ function EmptyCellBook({
 
   const booked = Boolean(bookState && bookState.ok);
   const finished = Boolean(finishState && finishState.ok);
-  const previewSelfFeeRand = playerPayableFeeRand({ sponsor, entryFee });
+  const previewSelfFeeRand = saturdayFees
+    ? isClubMember
+      ? memberFeeRand
+      : selectedGuestFee
+    : playerPayableFeeRand({ sponsor, entryFee });
   const previewAmountCents = snapscanAmountCents({
     payableAmountCents: bookingPayableAmountCents({
       payCover,
@@ -840,6 +858,31 @@ function EmptyCellBook({
     onBookFormPaused?.(true);
     return () => onBookFormPaused?.(false);
   }, [open, booked, onBookFormPaused]);
+
+  useEffect(() => {
+    if (!saturdayFees) return;
+    const name = playerName.trim();
+    if (name.length < 2) {
+      setIsClubMember(null);
+      setMemberFeeRand(null);
+      return;
+    }
+    const handle = window.setTimeout(async () => {
+      const res = await fetch(
+        `/api/players/membership?name=${encodeURIComponent(name)}`,
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        isClubMember?: boolean;
+        feeRand?: number;
+      };
+      setIsClubMember(Boolean(data.isClubMember));
+      setMemberFeeRand(
+        typeof data.feeRand === "number" ? data.feeRand : null,
+      );
+    }, 180);
+    return () => window.clearTimeout(handle);
+  }, [playerName, saturdayFees]);
   const shareText =
     booked && dateLabel && timeLabel
       ? bookingShareMessage({
@@ -872,15 +915,41 @@ function EmptyCellBook({
           <PlayerNameCombobox
             name="playerName"
             defaultValue={defaultName}
+            value={playerName}
+            onChange={setPlayerName}
             placeholder="Nickname or playing name"
             required
             ariaLabel={`Player ${position} name`}
           />
+          {saturdayFees && playerName.trim().length >= 2 ? (
+            needsGuestFeeDropdown(isClubMember === true) && isClubMember === false ? (
+              <label className="grid gap-1 text-xs font-semibold text-emerald-950">
+                Fee category
+                <select
+                  name="feeCategory"
+                  value={feeCategory}
+                  onChange={(event) => setFeeCategory(event.target.value)}
+                  className="text-sm"
+                >
+                  {guestOptions.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label} · R{option.feeRand}
+                    </option>
+                  ))}
+                </select>
+                <span className="font-medium">Fee: R{selectedGuestFee}</span>
+              </label>
+            ) : isClubMember ? (
+              <p className="m-0 text-xs text-emerald-950/70">
+                Member fee{memberFeeRand != null ? `: R${memberFeeRand}` : ""}
+              </p>
+            ) : null
+          ) : null}
+          {saturdayFees && isClubMember === false ? null : saturdayFees ? (
+            <input type="hidden" name="feeCategory" value="" />
+          ) : null}
           {paymentOn ? (
             <div className="grid gap-2 text-xs text-emerald-950">
-              {feeNote ? (
-                <p className="m-0">{feeNote}</p>
-              ) : null}
               <fieldset className="grid gap-1">
                 <legend className="font-semibold">Who are you paying for?</legend>
                 <label className="flex items-center gap-2">

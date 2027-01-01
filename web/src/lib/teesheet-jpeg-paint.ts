@@ -1,8 +1,5 @@
 import type { TeeSheetJpegModel } from "./teesheet-jpeg-types";
-import {
-  entryFeeDisplayLines,
-  sheetShowsPlayingHandicaps,
-} from "./playing-day-settings";
+import { sheetShowsPlayingHandicaps } from "./playing-day-settings";
 
 /** Shared canvas size / layout for WhatsApp JPEG (client + server). */
 export const TEESHEET_JPEG_WIDTH = 1080;
@@ -188,7 +185,6 @@ export function measureTeeSheetJpegHeight(model: TeeSheetJpegModel): number {
   const formatText = model.formatLabel?.trim() || "";
   const notesText = model.notes?.trim() || "";
   const extraBits = [
-    ...entryFeeDisplayLines(model.sponsor, model.entryFee ?? 0),
     `SnapScan: ${model.paymentRequired ? "Yes" : "No"}`,
     model.handicapLabel ? `Handicap allowance: ${model.handicapLabel}` : "",
   ].filter(Boolean);
@@ -351,7 +347,6 @@ export function paintTeeSheetJpeg(
     }
   }
   const extraLines = [
-    ...entryFeeDisplayLines(model.sponsor, model.entryFee ?? 0),
     `SnapScan: ${model.paymentRequired ? "Yes" : "No"}`,
     model.handicapLabel ? `Handicap allowance: ${model.handicapLabel}` : "",
   ].filter(Boolean);

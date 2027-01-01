@@ -202,6 +202,7 @@ export async function bookPlayerCell(
       payCover: paymentOn ? payCover : null,
       payMethod: paymentOn ? payMethod : null,
       payFeeNote: paymentOn ? payFeeNote : null,
+      feeCategoryCode: String(formData.get("feeCategory") ?? "").trim() || null,
     });
 
     // Always await email + WhatsApp on book (My Details contacts).

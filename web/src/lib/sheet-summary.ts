@@ -1,6 +1,5 @@
 import { prisma } from "./prisma";
 import { CLUB_DISPLAY_NAME, getClubSettings } from "./club";
-import { entryFeeDisplayLines } from "./playing-day-settings";
 import { bookerPaymentLabel } from "./booker-payment";
 import {
   formatClubDate,
@@ -167,9 +166,6 @@ export async function buildDaySheetSummary(
   lines.push(`Format of play: ${formatOfPlay}`);
   if (day.sponsor) lines.push(`Sponsor: ${day.sponsor}`);
   if (day.notes?.trim()) lines.push(`Notes: ${day.notes.trim()}`);
-  lines.push(
-    ...entryFeeDisplayLines(day.sponsor, Number(day.entryFee ?? 0)),
-  );
   lines.push(`SnapScan: ${day.paymentRequired ? "Yes" : "No"}`);
   if (forUserId) {
     const paymentLines = day.slots.flatMap((slot) =>

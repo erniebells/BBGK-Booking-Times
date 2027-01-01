@@ -23,6 +23,7 @@ import {
 } from "@/lib/handicap-place";
 import { normalizePlayerNameKey } from "@/lib/player-name";
 import { loadTeeSheetNameChoices } from "@/lib/player-directory";
+import { loadBookingFeeCatalog } from "@/lib/booking-fee-resolve";
 
 export default async function DayDetailPage({
   params,
@@ -93,6 +94,7 @@ export default async function DayDetailPage({
   const visitorFlags = await visitorFlagsForNames(bookedNames);
   const nonHandicappedFlags = await nonHandicappedFlagsForNames(bookedNames);
   const nameChoices = await loadTeeSheetNameChoices();
+  const bookingFeeCatalog = await loadBookingFeeCatalog();
   const memberChangesOpen = memberMayChangeUntilCutoff(
     day.date,
     new Date(),
@@ -190,6 +192,7 @@ export default async function DayDetailPage({
         defaultPlayerName=""
         nameChoices={nameChoices}
         memberChangesOpen={memberChangesOpen}
+        bookingFeeCatalog={bookingFeeCatalog}
         viewOnlyReason={
           allowBook || isAdmin
             ? null

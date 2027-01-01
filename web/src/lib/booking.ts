@@ -127,6 +127,7 @@ export async function bookEmptyPlace(params: {
   payCover?: string | null;
   payMethod?: string | null;
   payFeeNote?: string | null;
+  feeCategoryCode?: string | null;
 }) {
   const owner = await prisma.user.findUniqueOrThrow({
     where: { id: params.ownerId },
@@ -145,6 +146,11 @@ export async function bookEmptyPlace(params: {
   const name = params.playerName.trim();
   if (!name) throw new BookingError("Enter a player name.");
   await assertPlayerNameNotBanned(name);
+  const { resolvePlaceFeeAssignment } = await import("./booking-fee-resolve");
+  const feeAssignment = await resolvePlaceFeeAssignment({
+    playerName: name,
+    chosenCategory: params.feeCategoryCode,
+  });
   if (params.position < 1 || params.position > 4) {
     throw new BookingError("Invalid player position.");
   }
@@ -245,6 +251,7 @@ export async function bookEmptyPlace(params: {
                 slotId: slot.id,
                 playerName: name,
                 position: params.position,
+                feeCategoryCode: feeAssignment.feeCategoryCode,
               },
             ],
           },
